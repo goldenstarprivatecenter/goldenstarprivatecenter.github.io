@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f6b4f">
+<title>কোচিং ম্যানেজমেন্ট সফটওয়্যার</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--p:#0f6b4f;--p2:#0a4d39;--bg:#f2f5f4;--c:#fff;--b:#d9e1de;--t:#1b2523;--m:#6b7a76;--r:#c0392b;--o:#d98a00;--g:#1e9e60}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif;background:var(--bg);color:var(--t);font-size:15px}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit}
+.btn{border:1px solid var(--b);background:#fff;color:var(--t);padding:8px 14px;border-radius:8px;cursor:pointer}
+.btn:hover{background:#eef3f1}
+.btn.pri{background:var(--p);border-color:var(--p);color:#fff}
+.btn.pri:hover{background:var(--p2)}
+.btn.red{color:var(--r);border-color:#e6b8b2}
+.btn.sm{padding:4px 9px;font-size:13px}
+input,select,textarea{border:1px solid var(--b);border-radius:8px;padding:8px 10px;background:#fff;width:100%;color:var(--t)}
+input[type=radio],input[type=checkbox]{width:auto}
+textarea{min-height:80px;resize:vertical}
+/* login */
+#login{min-height:100%;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(135deg,#0f6b4f,#0a3f60)}
+.lbox{background:#fff;border-radius:14px;padding:26px;width:100%;max-width:380px;box-shadow:0 10px 40px #0004}
+.lbox h2{margin:0 0 4px;color:var(--p)}
+.lbox .f{margin-top:12px}
+/* layout */
+#app{display:flex;min-height:100%}
+#side{width:240px;background:#0b3d2f;color:#fff;flex-shrink:0;overflow-y:auto;height:100vh;position:sticky;top:0}
+#side .brand{padding:16px;font-weight:700;font-size:17px;border-bottom:1px solid #ffffff22}
+#side a{display:block;padding:11px 16px;color:#d6efe5;text-decoration:none;cursor:pointer;border-left:4px solid transparent}
+#side a:hover{background:#ffffff14}
+#side a.on{background:#ffffff22;border-left-color:#7ee0b2;color:#fff;font-weight:600}
+#wrap{flex:1;min-width:0}
+.top{background:#fff;border-bottom:1px solid var(--b);padding:10px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+.top b{font-size:18px;flex:1}
+#menuBtn{display:none}
+.net{font-size:12px;padding:3px 9px;border-radius:20px;background:#e1f5ea;color:#12703f}
+.net.off{background:#fde8d4;color:#9a5200}
+#main{padding:16px;max-width:1300px}
+@media(max-width:820px){
+ #side{position:fixed;z-index:20;left:-260px;transition:.2s}
+ body.menu #side{left:0}
+ body.menu::after{content:"";position:fixed;inset:0;background:#0006;z-index:10}
+ #menuBtn{display:inline-block}
+ #main{padding:10px}
+}
+/* components */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px}
+.card .n{font-size:24px;font-weight:700;color:var(--p)}
+.card .l{color:var(--m);font-size:13px}
+.card.red .n{color:var(--r)}
+.panel{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px;margin-bottom:14px}
+.panel h3{margin:0 0 10px;font-size:16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar>*{width:auto;min-width:0}
+.bar input[type=search],.bar input[type=text]{flex:1;min-width:150px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tab{border:1px solid var(--b);background:#fff;padding:7px 14px;border-radius:20px;cursor:pointer}
+.tab.on{background:var(--p);color:#fff;border-color:var(--p)}
+.tw{overflow-x:auto;background:#fff;border:1px solid var(--b);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid #e8eeec;text-align:left;vertical-align:middle;white-space:nowrap}
+th{background:#eef4f1;font-weight:600;position:sticky;top:0}
+td input,td select{padding:5px 7px;min-width:70px}
+tfoot td{font-weight:700;background:#f7faf9}
+.mut{color:var(--m)}
+.tbar{display:flex;gap:6px;margin:8px 0}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;background:#e8eeec}
+.pill.g{background:#d9f3e5;color:#116a3b}.pill.r{background:#fbdcd8;color:#a1281c}.pill.o{background:#fdeacb;color:#8a5a00}
+.av{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#dde7e3;display:inline-block}
+.f{display:block;margin-bottom:10px}
+.f>span{display:block;font-size:13px;color:var(--m);margin-bottom:3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px}
+/* modal */
+.ov{position:fixed;inset:0;background:#0007;z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:20px 10px;overflow-y:auto}
+.dlg{background:#fff;border-radius:14px;width:100%;max-width:560px}
+.dlg.wide{max-width:900px}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--b)}
+.x{border:0;background:none;font-size:20px;cursor:pointer}
+.db{padding:16px}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:10px;z-index:99;display:none;max-width:90%}
+#toast.err{background:#b3261e}
+/* attendance */
+.arow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #e8eeec;background:#fff}
+.seg{display:flex;gap:4px}
+.seg label{border:1px solid var(--b);border-radius:8px;padding:6px 12px;cursor:pointer;user-select:none}
+.seg input{display:none}
+.seg label:has(input:checked).kP{background:var(--g);color:#fff;border-color:var(--g)}
+.seg label:has(input:checked).kA{background:var(--r);color:#fff;border-color:var(--r)}
+.seg label:has(input:checked).kL{background:var(--o);color:#fff;border-color:var(--o)}
+/* print */
+#printArea{display:none}
+.ph{text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px}
+.ph img{height:46px;vertical-align:middle;margin-right:8px}
+.ph b{font-size:22px}
+.cardgrid{display:flex;flex-wrap:wrap;gap:8mm}
+.idc{width:86mm;height:54mm;border:1.5px solid #0f6b4f;border-radius:6px;overflow:hidden;font-size:11px;page-break-inside:avoid;background:#fff}
+.idc .idh{background:#0f6b4f;color:#fff;padding:4px 6px;text-align:center;font-size:12px}
+.idc .idb{display:flex;gap:8px;padding:6px;line-height:1.5}
+.idc img{width:22mm;height:26mm;object-fit:cover;border:1px solid #999}
+.idc .idf{font-size:9px;text-align:center;color:#444;padding:0 6px}
+.pb{page-break-after:always}
+.slip{border:1px solid #000;padding:12px;margin-bottom:12px}
+.slip table td,.slip table th{border:1px solid #888;white-space:normal}
+.sig{margin-top:30px;display:flex;justify-content:space-between}
+.sig div{text-align:center;min-width:130px;border-top:1px solid #000;padding-top:3px;font-size:13px}
+.sig img{height:40px;display:block;margin:0 auto -4px}
+@media print{
+ body>*:not(#printArea){display:none!important}
+ #printArea{display:block!important}
+ .np{display:none!important}
+ body{background:#fff}
+ @page{size:A4;margin:10mm}
+ table{font-size:12px}
+ th{position:static}
+}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+ <form class="lbox" id="lform">
+  <h2>🎓 কোচিং ম্যানেজমেন্ট</h2>
+  <div class="mut" id="lsub">লগইন করুন</div>
+  <label class="f"><span>ইউজার আইডি / ইমেইল</span><input id="lu" autocomplete="username" required></label>
+  <label class="f"><span>পাসওয়ার্ড</span><input id="lp" type="password" autocomplete="current-password" required></label>
+  <button class="btn pri" style="width:100%">লগইন</button>
+  <p id="lerr" style="color:#b3261e;font-size:13px"></p>
+ </form>
+</div>
+<div id="app" hidden>
+ <nav id="side"></nav>
+ <div id="wrap">
+  <div class="top"><button class="btn" id="menuBtn">☰</button><b id="title"></b><span class="net" id="net">অনলাইন</span><button class="btn sm" id="logout">লগআউট</button></div>
+  <main id="main"></main>
+ </div>
+</div>
+<div id="toast"></div>
+<div id="printArea"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+<script src="app2.js"></script>
+<script src="app3.js"></script>
+</body>
+</html>
