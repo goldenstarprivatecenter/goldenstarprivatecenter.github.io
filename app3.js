@@ -1,4 +1,5 @@
 'use strict';
+(window.__parts = window.__parts || []).push('app3.js');
 /* app3.js: বারকোড স্ক্যান + ডেমো ডেটা। app.js ও app2.js এর পরে লোড হয়। */
 (() => {
   /* ================= Code128 বারকোড ================= */

@@ -1,4 +1,5 @@
 'use strict';
+(window.__parts = window.__parts || []).push('app4.js');
 /* app4.js: রোল, অটো লগইন, পাসওয়ার্ড, স্টাফ, হাজিরা (ইন/আউট), ছুটি, বেতন (কিস্তি), শিক্ষক ড্যাশবোর্ড */
 (() => {
   Object.assign(ROLES, { manager: 'ম্যানেজার', senior_teacher: 'সিনিয়র শিক্ষক', operator: 'স্টাফ/রিসিপশন' });

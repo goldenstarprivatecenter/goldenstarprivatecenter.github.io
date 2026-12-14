@@ -1,5 +1,5 @@
 // অফলাইনে অ্যাপ চালু রাখার জন্য সার্ভিস ওয়ার্কার
-const CACHE = 'coaching-v5';
+const CACHE = 'coaching-v6';
 const SHELL = ['./', 'index.html', 'app.js', 'app2.js', 'app3.js','app4.js','app5.js','version.js', 'firebase-config.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

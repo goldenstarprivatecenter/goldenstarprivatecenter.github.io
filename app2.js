@@ -1,4 +1,5 @@
 'use strict';
+(window.__parts = window.__parts || []).push('app2.js');
 /* ================= dashboard ================= */
 P.dashboard = async () => {
   const t = today(), m = monthNow(), fn = has('admin', 'accountant', 'operator');

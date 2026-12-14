@@ -1,4 +1,5 @@
 'use strict';
+(window.__parts = window.__parts || []).push('app5.js');
 /* app5.js: পরীক্ষা, নম্বর, ফলাফল (সামষ্টিক + বিষয়ভিত্তিক), শুরু (boot) */
 (() => {
   const ORD = n => n <= 0 ? '—' : n === 1 ? '১ম' : n === 2 ? '২য়' : n === 3 ? '৩য়' : n === 4 ? '৪র্থ' : n === 5 ? '৫ম' : n === 6 ? '৬ষ্ঠ' : n <= 10 ? bn(n) + 'ম' : bn(n) + 'তম';
@@ -103,6 +104,8 @@
   A.pubRes = () => { const { e, rows } = S._res; saveMany('results', rows.filter(r => r.entered).map(r => ({ id: `${e.id}_${r.s.id}`, data: { examId: e.id, studentId: r.s.id, examName: e.name, date: e.date, scores: r.sc, total: r.tot, full: r.full, pct: +r.pct.toFixed(1), gpa: r.gpa, grade: r.grade, pos: r.pos, status: r.status } })), 'রেজাল্ট প্রকাশ: ' + e.name); save('exams', e.id, { published: true }); toast('রেজাল্ট প্রকাশিত হয়েছে') };
   A.resSms = () => { const { e, rows } = S._res; if (confirm(`${bn(rows.length)} জন অভিভাবককে রেজাল্ট SMS পাঠাবেন?`)) queueSms(rows.map(r => ({ number: r.s.guardianPhone, name: r.s.name, message: fill(S.settings.tplResult || '{name} এর {exam} ফলাফল: মোট {total}, GPA {gpa}, মেধাস্থান {pos}, {status}। — {center}', { name: r.s.name, exam: e.name, total: r.tot + '/' + r.full, gpa: r.gpa.toFixed(2), pos: r.pos, status: r.status, center: S.settings.name || '' }) })), 'result') };
 
+  const need = ['app.js', 'app2.js', 'app3.js', 'app4.js', 'app5.js'], miss = need.filter(f => !(window.__parts || []).includes(f));
+  if (miss.length) { document.body.insertAdjacentHTML('afterbegin', `<div style="position:fixed;z-index:99999;top:0;left:0;right:0;background:#b00020;color:#fff;padding:12px;font-size:15px">⚠ পুরনো ফাইল লোড হচ্ছে: ${miss.join(', ')} — GitHub-এ এই ফাইল(গুলো) নতুনটা দিয়ে বদলান, ২ মিনিট পর পেজ রিফ্রেশ করুন।</div>`) }
   boot();
   if ($('#lform') && configured) $('#lform').onsubmit = async e => {
     e.preventDefault(); $('#lerr').textContent = ''; const id = String($('#lu').value).trim().toLowerCase().replace(/\s+/g, ''); let v = 1;
