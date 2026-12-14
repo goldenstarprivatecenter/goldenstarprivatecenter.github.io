@@ -15,7 +15,7 @@ const monthName = m => { const [y, mo] = m.split('-'); return MONTHS[+mo - 1] + 
 const DAYS = ['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র'];
 const fill = (t, o) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => o[k] ?? m);
 const has = (...r) => r.includes(S.role) || (S.role === 'manager' && r.includes('admin')) || (S.role === 'senior_teacher' && r.includes('teacher'));
-const isTeacherRole = () => ['teacher', 'senior_teacher'].includes(S.role);
+const isTeacherRole = () => ['teacher', 'senior_teacher', 'operator', 'staff'].includes(S.role);
 const LT = r => r.type === 'charge' ? 'ধার্য' : r.type === 'waiver' ? 'মওকুফ' : 'জমা';
 const byRoll = (a, b) => (num(a.roll) - num(b.roll)) || String(a.name).localeCompare(b.name);
 const opt = (items, sel, blank) => (blank !== undefined ? `<option value="">${esc(blank)}</option>` : '') + items.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(sel) ? ' selected' : ''}>${esc(l)}</option>`).join('');

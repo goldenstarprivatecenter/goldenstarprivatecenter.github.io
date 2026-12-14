@@ -30,8 +30,7 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || adm());
       allow create, update: if isR(['admin'])
-        || (isR(['manager']) && !(request.resource.data.role in ['admin', 'manager']) && (resource == null || !(resource.data.role in ['admin', 'manager'])))
-        || (isR(['operator']) && request.resource.data.role == 'student' && resource == null);
+        || (isR(['manager']) && !(request.resource.data.role in ['admin', 'manager']) && (resource == null || !(resource.data.role in ['admin', 'manager'])));
       // নিজের পাসওয়ার্ড বদলের পর শুধু mustChange ফ্ল্যাগ নামানো যাবে
       allow update: if request.auth != null && request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange']);
       allow delete: if isR(['admin']) || (isR(['manager']) && !(resource.data.role in ['admin', 'manager']));
@@ -50,15 +49,15 @@ service cloud.firestore {
     }
 
     match /students/{id} {
-      allow read: if isR(['admin', 'manager', 'accountant', 'operator']) || (isR(['student']) && prof().studentId == id);
-      allow create, update: if isR(['admin', 'manager', 'operator']);
+      allow read: if isR(['admin', 'manager', 'accountant']) || (isR(['student']) && prof().studentId == id);
+      allow create, update: if adm();
       allow delete: if adm();
     }
 
     // শিক্ষকদের জন্য শিক্ষার্থীর সীমিত তথ্য: নাম, আইডি, ব্যাচ, রোল
     match /sp/{id} {
       allow read: if isR(['admin', 'manager', 'accountant', 'operator']) || (isT() && teacherAny());
-      allow write: if isR(['admin', 'manager', 'operator']);
+      allow write: if adm();
     }
 
     match /batches/{id} {
@@ -77,8 +76,8 @@ service cloud.firestore {
     }
 
     match /ledger/{id} {
-      allow read: if isR(['admin', 'manager', 'accountant', 'operator']) || mine('me_fees');
-      allow create: if isR(['admin', 'manager', 'accountant', 'operator']);
+      allow read: if isR(['admin', 'manager', 'accountant']) || mine('me_fees');
+      allow create: if isR(['admin', 'manager', 'accountant']);
       allow update, delete: if adm();
     }
 
@@ -101,8 +100,8 @@ service cloud.firestore {
 
     // স্টাফ হাজিরা: নিজেরটা নিজে দেখতে পারবে
     match /staffAtt/{id} {
-      allow read: if isR(['admin', 'manager', 'accountant']) || (ok() && resource.data.staffId == prof().staffId);
-      allow write: if adm();
+      allow read: if isR(['admin', 'manager', 'accountant', 'operator']) || (ok() && resource.data.staffId == prof().staffId);
+      allow write: if adm() || isR(['operator']);
     }
 
     match /leaves/{id} {
@@ -117,22 +116,28 @@ service cloud.firestore {
     }
 
     match /marks/{id} {
-      allow read: if adm() || isR(['operator']) || can('marks') || can('results');
+      allow read: if adm() || can('marks') || can('results');
       allow write: if adm() || can('marks');
     }
 
     match /results/{id} {
-      allow read: if isR(['admin', 'manager', 'accountant', 'operator']) || can('results') || mine('me_results');
+      allow read: if isR(['admin', 'manager', 'accountant']) || can('results') || mine('me_results');
       allow write: if adm();
     }
 
     match /notices/{id} {
       allow read: if ok() && (prof().role != 'student' || can('me_notices'));
-      allow write: if isR(['admin', 'manager', 'operator']);
+      allow write: if adm();
     }
 
     match /smsLog/{id} {
       allow read, write: if isR(['admin', 'manager', 'accountant', 'operator']);
+    }
+
+    // ক্যাশবুক: শুরুর ব্যালেন্স ও দিনের ক্লোজ
+    match /cashbook/{id} {
+      allow read: if isR(['admin', 'manager', 'accountant']);
+      allow write: if adm();
     }
 
     match /audit/{id} {
