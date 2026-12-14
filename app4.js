@@ -4,7 +4,7 @@
 (() => {
   Object.assign(ROLES, { manager: 'ম্যানেজার', senior_teacher: 'সিনিয়র শিক্ষক', operator: 'স্টাফ/রিসিপশন' });
   delete SAL.revenue;
-  document.head.insertAdjacentHTML('beforeend', '<style>.rt{border-collapse:collapse;width:100%}.rt td{border:1px solid #333;padding:8px 6px;text-align:center;white-space:normal;font-size:15px}.rt tr td:first-child{width:12%}.ph:after{content:"";display:block;clear:both}</style>');
+  document.head.insertAdjacentHTML('beforeend', '<style>.rt{border-collapse:collapse;width:100%}.rt td{border:1px solid #333;padding:8px 6px;text-align:center;white-space:normal;font-size:15px}.rt tr td:first-child{width:12%}#sat1 th,#sat1 td{white-space:nowrap}.tcell{display:flex;align-items:center;gap:6px;min-width:190px}.tcell input{width:125px!important;min-width:0;flex:none;padding:6px 8px}.tcell .btn{flex:none}</style>');
 
   /* ---- মেনু ও রোল ---- */
   MENU.forEach(m => { if (m[3].includes('admin') && !['users', 'audit', 'settings'].includes(m[0])) m[3].push('manager'); if (m[3].includes('teacher')) m[3].push('senior_teacher') });
@@ -139,7 +139,7 @@
       $('#tabc').innerHTML = `<div class="bar"><input type="date" id="sd" value="${today()}"><button class="btn pri" id="sgo">লোড</button></div><div id="sl"></div>`;
       $('#sgo').onclick = async () => {
         const d = $('#sd').value; const ex = Object.fromEntries((await getAll('staffAtt', ['date', '==', d])).map(x => [x.staffId, x])); const st = S.staff.filter(s => s.status !== 'inactive');
-        $('#sl').innerHTML = TB('sat1', ['নাম', 'অবস্থা', 'ইন', 'আউট'], st.map(s => { const x = ex[s.id] || {}; return [`<span data-sid="${s.id}">${esc(s.name)}</span>`, `<select class="sst">${opt([['P', 'উপস্থিত'], ['A', 'অনুপস্থিত'], ['L', 'ছুটি']], x.status || 'P')}</select>`, `<input type="time" class="sin" value="${x.inTime || ''}"> <button class="btn sm" data-act="nowT" data-k="sin">এখন</button>`, `<input type="time" class="sout" value="${x.outTime || ''}"> <button class="btn sm" data-act="nowT" data-k="sout">এখন</button>`] })) + '<div class="acts"><button class="btn pri" id="ssv">সেভ করুন</button></div>';
+        $('#sl').innerHTML = TB('sat1', ['নাম', 'অবস্থা', 'ইন', 'আউট'], st.map(s => { const x = ex[s.id] || {}; return [`<span data-sid="${s.id}" style="white-space:normal;min-width:130px;display:inline-block"><b>${esc(s.name)}</b><br><small class="mut">${esc(s.post || '')}</small></span>`, `<select class="sst" style="width:120px;min-width:110px">${opt([['P', 'উপস্থিত'], ['A', 'অনুপস্থিত'], ['L', 'ছুটি']], x.status || 'P')}</select>`, `<div class="tcell"><input type="time" class="sin" value="${x.inTime || ''}"><button type="button" class="btn sm" data-act="nowT" data-k="sin">এখন</button></div>`, `<div class="tcell"><input type="time" class="sout" value="${x.outTime || ''}"><button type="button" class="btn sm" data-act="nowT" data-k="sout">এখন</button></div>`] })) + '<div class="acts"><button class="btn pri" id="ssv">সেভ করুন</button></div>';
         $('#ssv').onclick = () => { saveMany('staffAtt', $$('#sat1 tbody tr').map(tr => ({ id: `${d}_${$('[data-sid]', tr).dataset.sid}`, data: { date: d, staffId: $('[data-sid]', tr).dataset.sid, status: $('.sst', tr).value, inTime: $('.sin', tr).value, outTime: $('.sout', tr).value } })), 'স্টাফ হাজিরা ' + d); toast('সেভ হয়েছে') };
       };
     };

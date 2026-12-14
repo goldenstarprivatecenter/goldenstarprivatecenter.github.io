@@ -3,8 +3,9 @@
 /* ================= dashboard ================= */
 P.dashboard = async () => {
   const t = today(), m = monthNow(), fn = has('admin', 'accountant', 'operator');
-  const [att, exams, notices, led] = await Promise.all([getAll('attendance', ['date', '==', t]), getAll('exams'), getAll('notices'), fn ? getAll('ledger') : []]);
-  const pres = att.filter(a => a.status === 'P').length, abs = att.filter(a => a.status === 'A').length;
+  const sf = has('admin', 'accountant'); const [att, exams, notices, led, satt] = await Promise.all([getAll('attendance', ['date', '==', t]), getAll('exams'), getAll('notices'), fn ? getAll('ledger') : [], sf ? getAll('staffAtt', ['date', '==', t]) : []]);
+  const pres = att.filter(a => a.status === 'P').length, abs = att.filter(a => a.status === 'A').length, lev = att.filter(a => a.status === 'L').length;
+  const sP = satt.filter(a => a.status === 'P').length, sA = satt.filter(a => a.status === 'A').length, sL = satt.filter(a => a.status === 'L').length, nStaff = S.staff.filter(x => x.status !== 'inactive').length;
   const pays = led.filter(r => r.type === 'payment');
   const todayFee = pays.filter(r => r.date === t).reduce((a, r) => a + num(r.amount), 0);
   const monthFee = pays.filter(r => (r.date || '').startsWith(m)).reduce((a, r) => a + num(r.amount), 0);
@@ -15,7 +16,10 @@ P.dashboard = async () => {
   main().innerHTML = `<div class="cards">
    <div class="card"><div class="n">${bn(act.size)}</div><div class="l">মোট সক্রিয় শিক্ষার্থী</div></div>
    <div class="card"><div class="n">${bn(pres)}</div><div class="l">আজ উপস্থিত</div></div>
-   <div class="card ${abs ? 'red' : ''}"><div class="n">${bn(abs)}</div><div class="l">আজ অনুপস্থিত</div></div>
+   <div class="card ${abs ? 'red' : ''}"><div class="n">${bn(abs)}</div><div class="l">আজ অনুপস্থিত</div>
+   <div class="card"><div class="n">${bn(lev)}</div><div class="l">আজ ছুটিতে (শিক্ষার্থী)</div></div>
+   <div class="card"><div class="n">${bn(activeStudents().filter(x => !att.some(y => y.studentId === x.id) && !(byId(S.batches, x.batchId) && isOffDay(byId(S.batches, x.batchId), t))).length)}</div><div class="l">আজ হাজিরা নেওয়া হয়নি</div></div>
+   ${sf ? `<div class="card"><div class="n">${bn(sP)}/${bn(nStaff)}</div><div class="l">আজ শিক্ষক/স্টাফ উপস্থিত</div></div><div class="card ${sA ? 'red' : ''}"><div class="n">${bn(sA)}</div><div class="l">শিক্ষক/স্টাফ অনুপস্থিত</div></div><div class="card"><div class="n">${bn(sL)}</div><div class="l">শিক্ষক/স্টাফ ছুটিতে</div></div><div class="card"><div class="n">${bn(Math.max(0, nStaff - satt.length))}</div><div class="l">স্টাফ হাজিরা বাকি</div></div>` : ''}</div>
    ${fn ? `<div class="card"><div class="n">${money(todayFee)}</div><div class="l">আজকের ফি কালেকশন</div></div><div class="card"><div class="n">${money(monthFee)}</div><div class="l">এ মাসের কালেকশন</div></div><div class="card red"><div class="n">${money(due)}</div><div class="l">মোট বকেয়া</div></div>` : ''}
    <div class="card"><div class="n">${bn(S.batches.filter(b => b.status !== 'inactive').length)}</div><div class="l">চালু ব্যাচ</div></div></div>
    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">
