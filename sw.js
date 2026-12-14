@@ -1,6 +1,6 @@
 // অফলাইনে অ্যাপ চালু রাখার জন্য সার্ভিস ওয়ার্কার
-const CACHE = 'coaching-v3';
-const SHELL = ['./', 'index.html', 'app.js', 'app2.js', 'app3.js', 'firebase-config.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'coaching-v5';
+const SHELL = ['./', 'index.html', 'app.js', 'app2.js', 'app3.js','app4.js','app5.js','version.js', 'firebase-config.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -20,16 +20,11 @@ self.addEventListener('fetch', e => {
   // Firestore / Auth API সরাসরি নেটওয়ার্কে যাবে (Firestore নিজেই অফলাইন ক্যাশ সামলায়)
   if (/googleapis\.com$/.test(u.hostname) && !/fonts\./.test(u.hostname)) return;
   if (u.hostname.endsWith('bulksmsbd.net')) return;
+  // নেটওয়ার্ক আগে (সবসময় সর্বশেষ ফাইল), অফলাইনে ক্যাশ
   e.respondWith(
-    caches.match(req).then(hit => {
-      const net = fetch(req).then(res => {
-        if (res && (res.status === 200 || res.type === 'opaque')) {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy));
-        }
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
+    fetch(req).then(res => {
+      if (res && (res.status === 200 || res.type === 'opaque')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)) }
+      return res;
+    }).catch(() => caches.match(req))
   );
 });

@@ -78,13 +78,13 @@
   const addM = (m, k) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` };
   const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return tzDate(d) };
   const NAMES = ['আব্দুল্লাহ আল মামুন', 'ফাতিমা আক্তার', 'রাকিব হাসান', 'সুমাইয়া ইসলাম', 'তানভীর আহমেদ', 'নুসরাত জাহান', 'মেহেদী হাসান', 'ইফফাত আরা', 'সাকিবুল ইসলাম', 'রুমানা পারভীন', 'ফয়সাল আহমেদ', 'তাসনিম সুলতানা', 'জাহিদ হোসেন', 'মরিয়ম আক্তার', 'আরিফুল ইসলাম', 'শারমিন আক্তার', 'নাঈম উদ্দিন', 'জান্নাতুল ফেরদৌস', 'শাহরিয়ার কবির', 'লাবণ্য রহমান', 'ইমরান হোসেন', 'তাহমিনা খাতুন', 'রিফাত হাসান', 'সাদিয়া আফরিন', 'মাহফুজ আলম', 'নাজমা বেগম', 'হাসান মাহমুদ', 'আয়েশা সিদ্দিকা', 'কামরুল ইসলাম', 'ফারজানা ইয়াসমিন'];
-  const DEMO_COLLS = ['students', 'batches', 'staff', 'attendance', 'ledger', 'expenses', 'exams', 'marks', 'results', 'notices', 'workRecords', 'staffAtt', 'payroll'];
+  const DEMO_COLLS = ['students', 'batches', 'staff', 'attendance', 'ledger', 'expenses', 'exams', 'marks', 'results', 'notices', 'workRecords', 'staffAtt', 'payroll', 'sp', 'salaryPayments', 'leaves', 'users', 'loginMap'];
 
   A.seedDemo = async () => {
     if (!has('admin')) return;
     if (!navigator.onLine) return toast('ডেমো ডেটা তৈরিতে ইন্টারনেট লাগবে', 1);
     if (S.students.some(s => s.demo)) return toast('ডেমো ডেটা আগে থেকেই আছে। আগে মুছে আবার তৈরি করুন', 1);
-    if (!confirm('৩০ জন ডেমো শিক্ষার্থী, ৩টি ব্যাচ, ৪ জন স্টাফ, হাজিরা, ফি, খরচ ও পরীক্ষার নমুনা তথ্য তৈরি হবে। পরে এক ক্লিকে মুছে ফেলা যাবে। চালিয়ে যাবেন?')) return;
+    if (!confirm('৩০ জন ডেমো শিক্ষার্থী, ৩টি ব্যাচ (রুটিনসহ), ৪ জন স্টাফ, হাজিরা, ফি, খরচ, পরীক্ষা-ফলাফল, বেতন কিস্তি, ছুটির আবেদন ও ৪টি ডেমো লগইন (শিক্ষক, সিনিয়র শিক্ষক, ম্যানেজার, শিক্ষার্থী) তৈরি হবে। পরে এক ক্লিকে মুছে ফেলা যাবে। চালিয়ে যাবেন?')) return;
     const rnd = mb(20260101), R = (a, b) => a + Math.floor(rnd() * (b - a + 1));
     const dm = (id, data) => ({ id, data: { ...data, demo: true } });
     const m0 = monthNow(), t0 = today(), todayDay = +t0.slice(8);
@@ -92,17 +92,18 @@
 
     const staff = [
       ['t1', 'মোঃ রফিকুল ইসলাম', 'সিনিয়র শিক্ষক', 'বিজ্ঞান', 'fixed', 12000], ['t2', 'সাবিনা ইয়াসমিন', 'শিক্ষক', 'গণিত', 'perClass', 500],
-      ['t3', 'আনিসুর রহমান', 'শিক্ষক', 'ইংরেজি', 'revenue', 20], ['t4', 'কামাল হোসেন', 'অফিস সহকারী', 'অফিস', 'fixed', 8000]
-    ].map(([k, name, post, subject, salaryType, rate]) => dm('demo_' + k, { name, post, subject, salaryType, rate, phone: '01000000' + R(100, 999), joinDate: daysAgo(400), status: 'active' }));
+      ['t3', 'আনিসুর রহমান', 'শিক্ষক', 'ইংরেজি', 'fixed', 9000], ['t4', 'কামাল হোসেন', 'অফিস সহকারী', 'অফিস', 'fixed', 8000]
+    ].map(([k, name, post, subject, salaryType, rate]) => dm('demo_' + k, { name, post, subject, salaryType, rate, role: k === 't1' ? 'senior_teacher' : k === 't4' ? 'operator' : 'teacher', phone: '0100000000' + k.slice(1), joinDate: daysAgo(400), status: 'active' }));
     const bt = [
-      ['b1', 'নবম শ্রেণি - বিজ্ঞান', 'নবম', 'বিজ্ঞান', 't1', 'রুম ১', ['শনি', 'সোম', 'বুধ'], '16:00', '17:30', 1500],
-      ['b2', 'দশম শ্রেণি - গণিত', 'দশম', 'গণিত', 't2', 'রুম ২', ['রবি', 'মঙ্গল', 'বৃহঃ'], '17:00', '18:30', 1800],
-      ['b3', 'অষ্টম শ্রেণি - ইংরেজি', 'অষ্টম', 'ইংরেজি', 't3', 'রুম ১', ['শনি', 'মঙ্গল'], '15:00', '16:00', 1200]
+      ['b1', 'নবম শ্রেণি - বিজ্ঞান', 'নবম', 1500, 'শুক্রবার', 'সকাল ১০:৪০টা - ০১:০০টা পর্যন্ত'],
+      ['b2', 'দশম শ্রেণি - গণিত', 'দশম', 1800, 'শুক্রবার', 'বিকাল ০৪:০০টা - ০৬:০০টা পর্যন্ত'],
+      ['b3', 'অষ্টম শ্রেণি - ইংরেজি', 'অষ্টম', 1200, 'বৃহস্পতিবার', 'সকাল ০৯:০০টা - ১২:০০টা পর্যন্ত']
     ];
-    const batches = bt.map(([k, name, className, subject, tk, room, days, startTime, endTime, monthlyFee]) => dm('demo_' + k, { name, className, subject, teacherId: 'demo_' + tk, teacherName: staff.find(x => x.id === 'demo_' + tk).data.name, room, days, startTime, endTime, monthlyFee, status: 'active' }));
+    const SUBJ = ['বাংলা', 'ইংরেজি', 'গণিত', 'বিজ্ঞান'];
+    const batches = bt.map(([k, name, className, monthlyFee, off, time]) => dm('demo_' + k, { name, className, monthlyFee, status: 'active', routine: { from: daysAgo(30), time, days: Object.fromEntries(DAYS_FULL.map((dn, di) => [dn, dn === off ? { off: true, cells: [] } : { cells: di % 3 === 1 ? ['পরীক্ষা'] : [SUBJ[di % 4], 'ক্লাস:- ' + SUBJ[(di + 1) % 4]] }])) } }));
     const studs = NAMES.map((name, i) => {
       const b = bt[i % 3]; const n = String(i + 1).padStart(2, '0');
-      return { id: 'demo_s' + n, name, stdId: 'DEMO' + n, batchId: 'demo_' + b[0], roll: Math.floor(i / 3) + 1, guardianName: 'অভিভাবক ' + (i + 1), guardianPhone: '01000000' + String(101 + i), phone: '', grade: b[2], school: 'ডেমো স্কুল', admissionDate: daysAgo(120 + i), monthlyFee: b[9], discount: i % 7 === 0 ? 200 : 0, status: 'active', address: 'ঢাকা', prev: '' };
+      return { id: 'demo_s' + n, name, stdId: 'DEMO' + n, batchId: 'demo_' + b[0], roll: Math.floor(i / 3) + 1, guardianName: 'অভিভাবক ' + (i + 1), guardianPhone: '01000000' + String(101 + i), phone: '', grade: b[2], school: 'ডেমো স্কুল', admissionDate: daysAgo(120 + i), monthlyFee: b[3], discount: i % 7 === 0 ? 200 : 0, status: 'active', address: 'ঢাকা', prev: '' };
     });
     const sItems = studs.map(({ id, ...data }) => dm(id, data));
     saveMany('staff', staff, 'ডেমো'); saveMany('batches', batches, 'ডেমো'); saveMany('students', sItems, 'ডেমো');
@@ -132,23 +133,32 @@
     saveMany('expenses', ex.map(([category, amount, payee, k], i) => { const month = addM(m0, k); const day = k === 0 ? Math.max(1, Math.min(todayDay, 3 + i)) : 5 + i; return dm('demo_x' + i, { date: `${month}-${String(day).padStart(2, '0')}`, category, amount, payee, note: 'ডেমো খরচ', voucherNo: 'DV-0' + (i + 1) }) }), 'ডেমো');
 
     // পরীক্ষা, নম্বর, রেজাল্ট
-    const subjects = [{ name: 'বাংলা', full: 100, pass: 33 }, { name: 'ইংরেজি', full: 100, pass: 33 }, { name: 'গণিত', full: 100, pass: 33 }];
-    const e1 = { id: 'demo_e1', name: 'মাসিক পরীক্ষা (ডেমো)', type: 'monthly', date: daysAgo(6), time: '16:00', batchId: '', subjects, syllabus: 'প্রথম তিন অধ্যায়' };
-    const e2 = { id: 'demo_e2', name: 'মডেল টেস্ট (ডেমো)', type: 'model', date: daysAgo(-7), time: '10:00', batchId: '', subjects, syllabus: 'সম্পূর্ণ সিলেবাস' };
+    const subjects = [['বাংলা', 100], ['ইংরেজি', 100], ['গণিত', 100], ['বাংলাদেশ ও বিশ্বপরিচয়', 100], ['বিজ্ঞান', 100], ['ইসলাম ও নৈতিক শিক্ষা', 100], ['ড্রয়িং ও কম্পিউটার', 50]].map(([name, full]) => ({ name, full, pass: Math.ceil(full * .33) }));
+    const e1 = { id: 'demo_e1', name: 'অ্যানুয়াল মডেল টেস্ট (ডেমো)', type: 'model', date: daysAgo(6), time: '10:00', batchId: 'demo_b1', invigilator: 'মোঃ রফিকুল ইসলাম', subjects, syllabus: 'সম্পূর্ণ সিলেবাস' };
+    const e2 = { id: 'demo_e2', name: 'সাপ্তাহিক পরীক্ষা - গণিত (ডেমো)', type: 'weekly', date: daysAgo(1), time: '10:00', batchId: 'demo_b1', invigilator: 'সাবিনা ইয়াসমিন', subjects: [{ name: 'গণিত', full: 30, pass: 10 }], syllabus: '' };
     saveMany('exams', [e1, e2].map(({ id, ...d }) => dm(id, d)), 'ডেমো');
-    const marks = studs.map(s => { const sc = {}; subjects.forEach(su => sc[su.name] = rnd() < .05 ? R(15, 32) : R(40, 98)); return { examId: 'demo_e1', studentId: s.id, scores: sc } });
-    saveMany('marks', marks.map(m => dm(`demo_e1_${m.studentId}`, m)), 'ডেমো');
-    const rows = calcResults(e1, studs, marks);
-    saveMany('results', rows.map(r => dm(`demo_e1_${r.s.id}`, { examId: e1.id, studentId: r.s.id, examName: e1.name, date: e1.date, scores: r.sc, total: r.tot, full: r.full, pct: +r.pct.toFixed(1), gpa: r.gpa, grade: r.grade, pos: r.pos, status: r.status })), 'ডেমো');
+    const es = studs.filter(s => s.batchId === 'demo_b1');
+    const mkFor = ex => es.map(s => { const sc = {}; ex.subjects.forEach(su => { if (rnd() > .03) sc[su.name] = Math.round(su.full * (rnd() < .06 ? .25 : .4 + rnd() * .58)) }); return { examId: ex.id, studentId: s.id, scores: sc } });
+    const m1 = mkFor(e1), m2 = mkFor(e2);
+    saveMany('marks', [...m1, ...m2].map(m => dm(`${m.examId}_${m.studentId}`, m)), 'ডেমো');
+    const rows = calcResults(e1, es, m1);
+    saveMany('results', rows.filter(r => r.entered).map(r => dm(`demo_e1_${r.s.id}`, { examId: e1.id, studentId: r.s.id, examName: e1.name, date: e1.date, scores: r.sc, total: r.tot, full: r.full, pct: +r.pct.toFixed(1), gpa: r.gpa, grade: r.grade, pos: r.pos, status: r.status })), 'ডেমো');
 
     // নোটিশ, স্টাফের কাজ ও হাজিরা
     saveMany('notices', [dm('demo_n1', { title: 'নতুন ব্যাচ শুরু (ডেমো)', body: 'আগামী সপ্তাহ থেকে নতুন ব্যাচের ক্লাস শুরু হবে।', audience: 'সবাই', date: t0 }), dm('demo_n2', { title: 'মডেল টেস্টের নির্দেশনা (ডেমো)', body: 'পরীক্ষার্থীরা অ্যাডমিট কার্ড সাথে আনবে।', audience: 'শিক্ষার্থী/অভিভাবক', date: daysAgo(1) })], 'ডেমো');
     const wr = []; for (let d = 0; d < Math.min(todayDay, 10); d++) { wr.push(dm(`demo_w_a${d}`, { staffId: 'demo_t2', date: daysAgo(d), classes: R(1, 2), note: 'গণিত' })) }
     saveMany('workRecords', wr, 'ডেমো');
-    const sa = []; for (let d = 0; d < 5; d++) ['demo_t1', 'demo_t2', 'demo_t3', 'demo_t4'].forEach(t => sa.push(dm(`${daysAgo(d)}_${t}`, { date: daysAgo(d), staffId: t, status: rnd() < .9 ? 'P' : 'A' })));
+    const sa = []; for (let d = 0; d < 5; d++) ['demo_t1', 'demo_t2', 'demo_t3', 'demo_t4'].forEach(t => sa.push(dm(`${daysAgo(d)}_${t}`, { date: daysAgo(d), staffId: t, status: rnd() < .9 ? 'P' : 'A', inTime: '09:' + String(R(0, 40)).padStart(2, '0'), outTime: '17:' + String(R(0, 50)).padStart(2, '0') })));
     saveMany('staffAtt', sa, 'ডেমো');
+    saveMany('salaryPayments', [dm('demo_sp1', { staffId: 'demo_t1', month: m0, date: t0, amount: 6000, note: 'প্রথম কিস্তি', by: 'ডেমো' }), dm('demo_sp2', { staffId: 'demo_t1', month: m0, date: t0, amount: 3000, note: 'দ্বিতীয় কিস্তি', by: 'ডেমো' })], 'ডেমো');
+    saveMany('leaves', [dm('demo_lv1', { staffId: 'demo_t2', staffName: 'সাবিনা ইয়াসমিন', from: daysAgo(-3), to: daysAgo(-2), reason: 'পারিবারিক কাজ', status: 'pending', ts: new Date().toISOString() })], 'ডেমো');
 
     toast('ডেমো ডেটা তৈরি হচ্ছে… কয়েক সেকেন্ড অপেক্ষা করুন');
+    // টেস্টের জন্য ডেমো লগইন (শিক্ষক, সিনিয়র শিক্ষক, ম্যানেজার, শিক্ষার্থী)
+    const want = [['01000000001', 'মোঃ রফিকুল ইসলাম', 'senior_teacher', { staffId: 'demo_t1' }], ['01000000002', 'সাবিনা ইয়াসমিন', 'teacher', { staffId: 'demo_t2' }], ['demomanager', 'ডেমো ম্যানেজার', 'manager', {}], ['demo01', studs[0].name, 'student', { studentId: 'demo_s01' }]];
+    const creds = [];
+    for (const [loginId, name, role, link] of want) for (let v = 1; v <= 6; v++) { try { creds.push(await window.__createLogin({ loginId, name, role, ver: v, demo: true, ...link })); break } catch (e) { if (!/আগে থেকেই/.test(e.message)) break } }
+    if (creds.length) window.__showCreds(creds);
     setTimeout(() => go('dashboard'), 2500);
   };
 
@@ -170,7 +180,7 @@
     } catch (e) { toast('মুছতে সমস্যা: ' + e.message, 1) }
   };
 
-  const demoPanel = () => `<div class="panel"><h3>🧪 ডেমো ডেটা (টেস্টের জন্য)</h3><p class="mut">৩০ জন ডেমো শিক্ষার্থী (আইডি DEMO01 – DEMO30, বারকোডসহ আইডি কার্ড প্রিন্ট করা যাবে), ৩টি ব্যাচ, স্টাফ, ১০ দিনের হাজিরা, ৩ মাসের ফি/বকেয়া, খরচ ও পরীক্ষার ফলাফল তৈরি হবে। ডেমো অভিভাবকদের নম্বর সবই অকার্যকর, তাই টেস্টে কোনো আসল মানুষের কাছে SMS যাবে না। টেস্ট শেষে নিচের বাটনে সব মুছে ফেলুন।</p><button class="btn pri" data-act="seedDemo">ডেমো ডেটা তৈরি করুন</button> <button class="btn red" data-act="clearDemo">ডেমো ডেটা মুছুন</button></div>`;
+  const demoPanel = () => `<div class="panel"><h3>🧪 ডেমো ডেটা (টেস্টের জন্য) <span class="pill g">সংস্করণ ${window.APP_VER}</span></h3><p class="mut">৩০ জন ডেমো শিক্ষার্থী (আইডি DEMO01 – DEMO30), ৩টি ব্যাচ (রুটিনসহ), স্টাফ, হাজিরা, ফি/বকেয়া, খরচ, ৭ বিষয়ের মডেল টেস্ট ও ফলাফল, বেতন কিস্তি, ছুটির আবেদন এবং ৪টি ডেমো লগইন তৈরি হবে: সিনিয়র শিক্ষক <b>01000000001</b>, শিক্ষক <b>01000000002</b>, ম্যানেজার <b>demomanager</b>, শিক্ষার্থী <b>demo01</b> (পাসওয়ার্ড তৈরির সময় একবার দেখাবে)। ডেমো অভিভাবকদের নম্বর সবই অকার্যকর, তাই টেস্টে কোনো আসল মানুষের কাছে SMS যাবে না। টেস্ট শেষে নিচের বাটনে সব মুছে ফেলুন।</p><button class="btn pri" data-act="seedDemo">ডেমো ডেটা তৈরি করুন</button> <button class="btn red" data-act="clearDemo">ডেমো ডেটা মুছুন</button></div>`;
   const _set = P.settings; P.settings = async () => { await _set(); main().insertAdjacentHTML('beforeend', demoPanel()) };
   const _dash = P.dashboard;
   P.dashboard = async () => { await _dash(); if (has('admin') && !S.students.length) main().insertAdjacentHTML('afterbegin', '<div class="panel" style="border-color:#7ee0b2">👋 এখনো কোনো তথ্য নেই। সফটওয়্যার ঘুরে দেখতে ডেমো ডেটা তৈরি করতে পারেন। <button class="btn pri sm" data-act="seedDemo">ডেমো ডেটা তৈরি করুন</button></div>') };
@@ -178,14 +188,16 @@
 
   /* ================= রোল অনুমতি (শিক্ষক / শিক্ষার্থী) ================= */
   const PERM_DEF = {
-    teacher: [['dashboard', 'ড্যাশবোর্ড দেখা'], ['students', 'শিক্ষার্থীর তালিকা ও প্রোফাইল দেখা'], ['batches', 'ব্যাচ ও রুটিন দেখা'], ['attendance', 'হাজিরা নেওয়া ও রিপোর্ট দেখা'], ['exams', 'পরীক্ষা তৈরি/এডিট ও অ্যাডমিট কার্ড ছাপা'], ['marks', 'নম্বর এন্ট্রি করা'], ['results', 'রেজাল্ট দেখা, কার্ড ছাপা ও প্রকাশ করা'], ['notices_post', 'নোটিশ বোর্ডে নোটিশ দেওয়া']],
-    student: [['me_attendance', 'নিজের উপস্থিতি দেখা'], ['me_results', 'নিজের ফলাফল দেখা'], ['me_fees', 'নিজের ফি ও বকেয়া দেখা'], ['me_notices', 'নোটিশ দেখা']]
+    teacher: [['students', 'শিক্ষার্থীর তালিকা ও প্রোফাইল দেখা'], ['batches', 'ব্যাচ ও রুটিন দেখা'], ['attendance', 'হাজিরা নেওয়া ও রিপোর্ট দেখা'], ['exams', 'পরীক্ষা তৈরি/এডিট ও অ্যাডমিট কার্ড ছাপা'], ['marks', 'নম্বর এন্ট্রি করা'], ['results', 'রেজাল্ট দেখা, কার্ড ছাপা ও প্রকাশ করা']],
+    student: [['me_attendance', 'নিজের উপস্থিতি দেখা'], ['me_results', 'নিজের ফলাফল দেখা'], ['me_fees', 'নিজের ফি ও বকেয়া দেখা'], ['me_notices', 'নোটিশ দেখা'], ['me_routine', 'নিজের ব্যাচের রুটিন দেখা']]
   };
-  const permList = role => { const p = (S.perms || {})[role]; return Array.isArray(p) ? p : PERM_DEF[role].map(x => x[0]) };
-  window.permOK = k => ['teacher', 'student'].includes(S.role) ? permList(S.role).includes(k) : true;
+  const br = r => r === 'senior_teacher' ? 'teacher' : r;
+  const DEF_ON = { teacher: ['students', 'batches', 'marks', 'results'], student: ['me_attendance', 'me_results', 'me_fees', 'me_notices', 'me_routine'] };
+  const permList = role => { const p = (S.perms || {})[role]; return Array.isArray(p) ? p : DEF_ON[role] };
+  window.permOK = k => ['teacher', 'senior_teacher', 'student'].includes(S.role) ? (S.role === 'senior_teacher' && k === 'exams') || permList(br(S.role)).includes(k) : true;
   const PAGE_PERM = { dashboard: 'dashboard', students: 'students', student: 'students', batches: 'batches', attendance: 'attendance', exams: 'exams', marks: 'marks', results: 'results' };
   window.pageAllowed = p => {
-    if (S.role === 'teacher') return p === 'notices' || !PAGE_PERM[p] || permOK(PAGE_PERM[p]);
+    if (isTeacherRole()) return p === 'dashboard' || p === 'notices' || p === 'leaves' || (p !== 'student' && (!PAGE_PERM[p] || permOK(PAGE_PERM[p])));
     if (S.role === 'student') return p === 'me' || (p === 'notices' && permOK('me_notices'));
     return true;
   };
@@ -200,11 +212,10 @@
   const _bm = buildMenu;
   buildMenu = function () { _bm(); if (S.role) $$('#side a').forEach(a => { if (!pageAllowed(a.dataset.go)) a.remove() }) };
   const _nt = P.notices;
-  P.notices = async () => { await _nt(); if (S.role === 'teacher' && !permOK('notices_post')) $$('[data-act=newNotice]').forEach(b => b.remove()) };
+  P.notices = async () => { await _nt(); if (isTeacherRole()) $$('[data-act=newNotice]').forEach(b => b.remove()) };
 
   const permPanel = () => `<div class="panel"><h3>🔐 শিক্ষক ও শিক্ষার্থী/অভিভাবক কী কী করতে পারবে</h3><p class="mut">টিক দেওয়া কাজগুলো ঐ রোলের সবাই করতে পারবে। অ্যাডমিন, অ্যাকাউন্ট্যান্ট ও রিসিপশনের অনুমতি নির্দিষ্ট। সেভ করলে সঙ্গে সঙ্গে কার্যকর হয়।</p><form id="pf">${[['teacher', 'শিক্ষক'], ['student', 'শিক্ষার্থী / অভিভাবক']].map(([r, l]) => `<h4 style="margin:12px 0 4px">${l}</h4>${PERM_DEF[r].map(([k, t]) => `<label style="display:block;padding:4px 0"><input type="checkbox" name="${r}" value="${k}" ${permList(r).includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}`).join('')}<div class="acts"><button class="btn pri">অনুমতি সেভ করুন</button></div></form></div>`;
   const _us = P.users;
-  P.users = async () => { await _us(); main().insertAdjacentHTML('beforeend', permPanel()); $('#pf').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); save('settings', 'perms', { teacher: f.getAll('teacher'), student: f.getAll('student') }); toast('অনুমতি সেভ হয়েছে') } };
+  P.users = async () => { await (window.__usersBase || _us)(); main().insertAdjacentHTML('beforeend', permPanel()); $('#pf').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); save('settings', 'perms', { teacher: f.getAll('teacher'), student: f.getAll('student') }); toast('অনুমতি সেভ হয়েছে') } };
 
-  boot();
 })();

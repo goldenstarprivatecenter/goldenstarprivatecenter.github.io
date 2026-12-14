@@ -5,103 +5,134 @@ service cloud.firestore {
     function prof() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function ok() { return request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && prof().active != false; }
     function isR(list) { return ok() && prof().role in list; }
+    function adm() { return isR(['admin', 'manager']); }
+    function isT() { return isR(['teacher', 'senior_teacher']); }
 
     // শিক্ষক/শিক্ষার্থীর অনুমতি: অ্যাডমিন যা টিক দেন (settings/perms), না দিলে ডিফল্ট
     function defs(r) {
       return r == 'teacher'
-        ? ['dashboard', 'students', 'batches', 'attendance', 'exams', 'marks', 'results', 'notices_post']
-        : ['me_attendance', 'me_results', 'me_fees', 'me_notices'];
+        ? ['students', 'batches', 'marks', 'results']
+        : ['me_attendance', 'me_results', 'me_fees', 'me_notices', 'me_routine'];
     }
     function plist(r) {
       return exists(/databases/$(database)/documents/settings/perms)
         ? get(/databases/$(database)/documents/settings/perms).data.get(r, defs(r))
         : defs(r);
     }
+    function trole() { return prof().role == 'senior_teacher' ? 'teacher' : prof().role; }
     function can(k) {
-      return ok() && (prof().role == 'admin' || (prof().role in ['teacher', 'student'] && k in plist(prof().role)));
+      return ok() && (prof().role in ['admin', 'manager'] || (prof().role == 'senior_teacher' && k == 'exams') ||
+        (prof().role in ['teacher', 'senior_teacher', 'student'] && k in plist(trole())));
     }
     function mine(k) { return can(k) && prof().role == 'student' && resource.data.studentId == prof().studentId; }
-    function teacherAny() { return can('students') || can('attendance') || can('exams') || can('marks') || can('results') || can('dashboard'); }
+    function teacherAny() { return can('students') || can('attendance') || can('exams') || can('marks') || can('results'); }
 
     match /users/{uid} {
-      allow read: if request.auth != null && (request.auth.uid == uid || isR(['admin']));
-      allow create, update, delete: if isR(['admin']);
+      allow read: if request.auth != null && (request.auth.uid == uid || adm());
+      allow create, update: if isR(['admin'])
+        || (isR(['manager']) && !(request.resource.data.role in ['admin', 'manager']) && (resource == null || !(resource.data.role in ['admin', 'manager'])))
+        || (isR(['operator']) && request.resource.data.role == 'student' && resource == null);
+      // নিজের পাসওয়ার্ড বদলের পর শুধু mustChange ফ্ল্যাগ নামানো যাবে
+      allow update: if request.auth != null && request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange']);
+      allow delete: if isR(['admin']) || (isR(['manager']) && !(resource.data.role in ['admin', 'manager']));
+    }
+
+    // লগইন আইডির সংস্করণ (পাসওয়ার্ড রিসেটের পর)। শুধু নির্দিষ্ট আইডি get করা যায়
+    match /loginMap/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if adm();
     }
 
     match /settings/{id} {
-      allow read: if id == 'sms' ? isR(['admin', 'accountant', 'operator']) : ok();
+      allow read: if id == 'sms' ? isR(['admin', 'manager', 'accountant', 'operator']) : ok();
       allow write: if isR(['admin']);
     }
 
     match /students/{id} {
-      allow read: if isR(['admin', 'accountant', 'operator']) ||
-        (isR(['teacher']) && teacherAny()) ||
-        (isR(['student']) && prof().studentId == id);
-      allow create, update: if isR(['admin', 'operator']);
-      allow delete: if isR(['admin']);
+      allow read: if isR(['admin', 'manager', 'accountant', 'operator']) || (isR(['student']) && prof().studentId == id);
+      allow create, update: if isR(['admin', 'manager', 'operator']);
+      allow delete: if adm();
+    }
+
+    // শিক্ষকদের জন্য শিক্ষার্থীর সীমিত তথ্য: নাম, আইডি, ব্যাচ, রোল
+    match /sp/{id} {
+      allow read: if isR(['admin', 'manager', 'accountant', 'operator']) || (isT() && teacherAny());
+      allow write: if isR(['admin', 'manager', 'operator']);
     }
 
     match /batches/{id} {
       allow read: if ok();
-      allow write: if isR(['admin']);
+      allow write: if adm();
     }
 
     match /staff/{id} {
-      allow read: if isR(['admin', 'accountant', 'operator']);
-      allow write: if isR(['admin']);
+      allow read: if isR(['admin', 'manager', 'accountant', 'operator']);
+      allow write: if adm();
     }
 
     match /attendance/{id} {
-      allow read: if isR(['admin', 'accountant', 'operator']) || can('attendance') || can('students') || can('dashboard') || mine('me_attendance');
-      allow write: if isR(['admin', 'operator']) || can('attendance');
+      allow read: if isR(['admin', 'manager', 'accountant', 'operator']) || can('attendance') || mine('me_attendance');
+      allow write: if isR(['admin', 'manager', 'operator']) || can('attendance');
     }
 
     match /ledger/{id} {
-      allow read: if isR(['admin', 'accountant', 'operator']) || mine('me_fees');
-      allow create: if isR(['admin', 'accountant', 'operator']);
-      allow update, delete: if isR(['admin']);
+      allow read: if isR(['admin', 'manager', 'accountant', 'operator']) || mine('me_fees');
+      allow create: if isR(['admin', 'manager', 'accountant', 'operator']);
+      allow update, delete: if adm();
     }
 
     match /expenses/{id} {
-      allow read, write: if isR(['admin', 'accountant']);
+      allow read, write: if isR(['admin', 'manager', 'accountant']);
     }
 
     match /payroll/{id} {
-      allow read, write: if isR(['admin', 'accountant']);
+      allow read, write: if isR(['admin', 'manager', 'accountant']);
+    }
+
+    match /salaryPayments/{id} {
+      allow read, write: if isR(['admin', 'manager', 'accountant']);
     }
 
     match /workRecords/{id} {
-      allow read: if isR(['admin', 'accountant']);
-      allow write: if isR(['admin']);
+      allow read: if isR(['admin', 'manager', 'accountant']);
+      allow write: if adm();
     }
 
+    // স্টাফ হাজিরা: নিজেরটা নিজে দেখতে পারবে
     match /staffAtt/{id} {
-      allow read: if isR(['admin', 'accountant']);
-      allow write: if isR(['admin']);
+      allow read: if isR(['admin', 'manager', 'accountant']) || (ok() && resource.data.staffId == prof().staffId);
+      allow write: if adm();
+    }
+
+    match /leaves/{id} {
+      allow read: if adm() || (ok() && resource.data.staffId == prof().staffId);
+      allow create: if ok() && prof().role != 'student' && prof().staffId != '' && request.resource.data.staffId == prof().staffId && request.resource.data.status == 'pending';
+      allow update, delete: if adm();
     }
 
     match /exams/{id} {
       allow read: if ok();
-      allow write: if isR(['admin', 'operator']) || can('exams');
+      allow write: if adm() || isR(['senior_teacher']);
     }
 
     match /marks/{id} {
-      allow read: if isR(['admin', 'operator']) || can('marks') || can('results') || can('students');
-      allow write: if isR(['admin']) || can('marks');
+      allow read: if adm() || isR(['operator']) || can('marks') || can('results');
+      allow write: if adm() || can('marks');
     }
 
     match /results/{id} {
-      allow read: if isR(['admin', 'accountant', 'operator']) || can('results') || can('students') || mine('me_results');
-      allow write: if isR(['admin']) || can('results');
+      allow read: if isR(['admin', 'manager', 'accountant', 'operator']) || can('results') || mine('me_results');
+      allow write: if adm();
     }
 
     match /notices/{id} {
       allow read: if ok() && (prof().role != 'student' || can('me_notices'));
-      allow write: if isR(['admin', 'operator']) || can('notices_post');
+      allow write: if isR(['admin', 'manager', 'operator']);
     }
 
     match /smsLog/{id} {
-      allow read, write: if isR(['admin', 'accountant', 'operator']);
+      allow read, write: if isR(['admin', 'manager', 'accountant', 'operator']);
     }
 
     match /audit/{id} {

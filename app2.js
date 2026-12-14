@@ -49,7 +49,7 @@ P.finreport = () => {
   $('#fm').onchange = e => { $('#fmv').hidden = e.target.value === 'y'; $('#fyv').hidden = e.target.value === 'm' };
   $('#fgo').onclick = async () => {
     const y = $('#fm').value === 'y'; const a = y ? $('#fyv').value + '-01' : $('#fmv').value + '-01', b = y ? $('#fyv').value + '-12-31' : $('#fmv').value + '-31';
-    const [led, exp, pay, all] = await Promise.all([getRange('ledger', a, b), getRange('expenses', a, b), getRange('payroll', a.slice(0, 7), b.slice(0, 7), 'month'), getAll('ledger')]);
+    const [led, exp, pay, all] = await Promise.all([getRange('ledger', a, b), getRange('expenses', a, b), getRange('salaryPayments', a, b).then(r => r.map(p => ({ status: 'paid', net: p.amount, month: (p.date || '').slice(0, 7) }))), getAll('ledger')]);
     const pays = led.filter(r => r.type === 'payment'); const inc = pays.reduce((s, r) => s + num(r.amount), 0), disc = pays.reduce((s, r) => s + num(r.discount), 0);
     const ex = exp.reduce((s, r) => s + num(r.amount), 0); const sal = pay.filter(p => p.status === 'paid').reduce((s, p) => s + num(p.net), 0);
     const act = new Set(activeStudents().map(s => s.id)); const due = Object.entries(finMap(all)).filter(([id]) => act.has(id)).reduce((s, [, f]) => s + Math.max(0, f.due), 0);
@@ -265,7 +265,7 @@ const BK = ['students', 'batches', 'staff', 'attendance', 'ledger', 'expenses', 
 P.audit = async () => {
   const lg = await col('audit').orderBy('ts', 'desc').limit(200).get().then(s => s.docs.map(d => d.data()));
   main().innerHTML = `<div class="panel"><h3>ব্যাকআপ</h3><p class="mut">সব তথ্য একটি ফাইলে ডাউনলোড হবে। সপ্তাহে অন্তত একবার নিন এবং ফাইলটি Google Drive/পেনড্রাইভে রাখুন।</p><button class="btn pri" data-act="backup">⬇ ব্যাকআপ ডাউনলোড</button> <label class="btn">⬆ রিস্টোর (JSON ফাইল)<input type="file" accept=".json" id="rst" hidden></label><div class="mut" style="margin-top:6px">সর্বশেষ ব্যাকআপ: ${localStorage.getItem('lastBackup') ? new Date(+localStorage.getItem('lastBackup')).toLocaleString('bn-BD') : 'নেওয়া হয়নি'}</div></div>
-   <div class="panel"><h3>অডিট লগ (সর্বশেষ ২০০টি)</h3>${TBAR('al', 'অডিট লগ')}${TB('al', ['সময়', 'ইউজার', 'রোল', 'কাজ', 'বিভাগ', 'বিবরণ'], lg.map(x => [esc((x.ts || '').slice(0, 16).replace('T', ' ')), esc(x.user), ROLES[x.role] || '', esc(x.action), esc(x.coll), esc(x.note || '')]))}</div>`;
+   <div class="panel"><h3>অডিট লগ (সর্বশেষ ২০০টি)</h3>${TBAR('al', 'অডিট লগ')}${TB('al', ['সময়', 'ইউজার', 'লগইন আইডি', 'রোল', 'কাজ', 'বিভাগ', 'বিবরণ'], lg.map(x => [esc((x.ts || '').slice(0, 16).replace('T', ' ')), esc(x.user), esc(x.login || ''), ROLES[x.role] || '', esc(x.action), esc(x.coll), esc(x.note || '')]))}</div>`;
   $('#rst').onchange = async e => {
     const f = e.target.files[0]; if (!f) return; if (!confirm('ফাইলের তথ্য বর্তমান ডেটার সাথে মিশে যাবে/আপডেট হবে। চালিয়ে যাবেন?')) return;
     const j = JSON.parse(await f.text()); let n = 0;
@@ -278,7 +278,7 @@ A.backup = async () => { toast('ব্যাকআপ তৈরি হচ্ছ�
 /* ================= settings ================= */
 P.settings = async () => {
   const s = S.settings, g = S.sms || {};
-  main().innerHTML = `<form class="panel" id="sf"><h3>প্রতিষ্ঠানের তথ্য</h3><div class="grid">${F('প্রতিষ্ঠানের নাম', 'name', s.name)}${F('ঠিকানা', 'address', s.address)}${F('মোবাইল', 'phone', s.phone)}${F('পরিচালক/অধ্যক্ষের নাম', 'director', s.director)}</div>
+  main().innerHTML = `<form class="panel" id="sf"><h3>প্রতিষ্ঠানের তথ্য</h3><div class="grid">${F('প্রতিষ্ঠানের নাম', 'name', s.name)}${F('ঠিকানা', 'address', s.address)}${F('মোবাইল', 'phone', s.phone)}${F('পরিচালক/অধ্যক্ষের নাম', 'director', s.director)}${F('নতুন ইউজারের ডিফল্ট পাসওয়ার্ড (ফাঁকা = প্রতিবার র‍্যান্ডম)', 'defaultPassword', (S.sms || {}).defaultPassword || '')}</div>
    <div class="grid"><label class="f"><span>লোগো</span><input type="file" id="lg" accept="image/*"></label><label class="f"><span>পরিচালকের স্বাক্ষর (সাদা ব্যাকগ্রাউন্ডে ছবি)</span><input type="file" id="sg" accept="image/*"></label></div>
    ${s.logo ? `<img src="${s.logo}" style="height:40px">` : ''} ${s.sign ? `<img src="${s.sign}" style="height:40px">` : ''}
    <h3 style="margin-top:16px">SMS টেমপ্লেট</h3><label class="f"><span><input type="checkbox" name="autoSmsAbsent" ${s.autoSmsAbsent ? 'checked' : ''}> হাজিরা সেভ করলে অনুপস্থিতদের অভিভাবকের কাছে স্বয়ংক্রিয় SMS যাবে</span></label>
@@ -291,19 +291,21 @@ P.settings = async () => {
   $('#sg').onchange = async e => pend.sign = await shrinkImage(e.target.files[0], 300, 120, .85);
   $('#sf').onsubmit = e => { e.preventDefault(); const d = fd(e.target);
     save('settings', 'main', { name: d.name, address: d.address, phone: d.phone, director: d.director, autoSmsAbsent: !!d.autoSmsAbsent, tplAbsent: d.tplAbsent, tplDue: d.tplDue, tplResult: d.tplResult, ...pend });
-    save('settings', 'sms', { url: d.url.trim(), key: d.key.trim(), sender: d.sender.trim() }); S.sms = { url: d.url.trim(), key: d.key.trim(), sender: d.sender.trim() }; toast('সেটিংস সেভ হয়েছে') };
+    S.sms = { url: d.url.trim(), key: d.key.trim(), sender: d.sender.trim(), defaultPassword: (d.defaultPassword || '').trim() }; save('settings', 'sms', S.sms); toast('সেটিংস সেভ হয়েছে') };
 };
 
 /* ================= student / parent portal ================= */
 P.me = async () => {
   const sid = S.user.studentId; if (!sid) { main().innerHTML = '<div class="panel">আপনার অ্যাকাউন্টে কোনো শিক্ষার্থী যুক্ত নেই। অ্যাডমিনের সাথে যোগাযোগ করুন।</div>'; return }
   const pa = permOK('me_attendance'), pr = permOK('me_results'), pf = permOK('me_fees'), pn = permOK('me_notices');
+  const pb = permOK('me_routine');
   const [sd, att, res, led, nt] = await Promise.all([col('students').doc(sid).get(), pa ? getAll('attendance', ['studentId', '==', sid]) : [], pr ? getAll('results', ['studentId', '==', sid]) : [], pf ? getAll('ledger', ['studentId', '==', sid]) : [], pn ? getAll('notices') : []]);
-  const s = { id: sid, ...sd.data() }, f = fin(led), pres = att.filter(a => a.status === 'P').length;
+  const s = { id: sid, ...sd.data() }, f = fin(led), bt = pb && s.batchId ? await col('batches').doc(s.batchId).get().then(x => x.exists ? { id: x.id, ...x.data() } : null).catch(() => null) : null, pres = att.filter(a => a.status === 'P').length;
   main().innerHTML = `<div class="panel" style="display:flex;gap:14px">${s.photo ? `<img src="${s.photo}" style="width:90px;height:110px;object-fit:cover;border-radius:8px">` : ''}<div><h2 style="margin:0">${esc(s.name)}</h2><div class="mut">আইডি: ${bn(s.stdId)} · রোল: ${bn(s.roll || '')}</div></div></div>
    <div class="cards">${pa ? `<div class="card"><div class="n">${att.length ? bn(Math.round(pres / att.length * 100)) : '০'}%</div><div class="l">উপস্থিতি</div></div>` : ''}${pf ? `<div class="card ${f.due > 0 ? 'red' : ''}"><div class="n">${money(f.due)}</div><div class="l">বকেয়া</div></div>` : ''}</div>
+   ${bt && bt.routine ? `<div class="panel"><h3>ক্লাস রুটিন</h3>${routineHtml(bt)}</div>` : ''}
    ${pr ? `<div class="panel"><h3>ফলাফল</h3>${TB('mr', ['পরীক্ষা', 'তারিখ', 'মোট', 'GPA', 'গ্রেড', 'পজিশন', 'ফলাফল'], res.sort((a, b) => b.date.localeCompare(a.date)).map(r => [esc(r.examName), fmtDate(r.date), bn(r.total) + '/' + bn(r.full), bn(num(r.gpa).toFixed(2)), r.grade, bn(r.pos), r.status]))}</div>` : ''}
-   ${pf ? `<div class="panel"><h3>ফি লেজার</h3>${TB('ml', ['তারিখ', 'খাত', 'ধরন', 'পরিমাণ'], led.sort((a, b) => b.date.localeCompare(a.date)).map(r => [fmtDate(r.date), esc(r.head), r.type === 'charge' ? 'ধার্য' : 'জমা', money(r.amount)]))}</div>` : ''}
+   ${pf ? `<div class="panel"><h3>ফি লেজার</h3>${TB('ml', ['তারিখ', 'খাত', 'ধরন', 'পরিমাণ'], led.sort((a, b) => b.date.localeCompare(a.date)).map(r => [fmtDate(r.date), esc(r.head), LT(r), money(r.amount)]))}</div>` : ''}
    ${pn ? `<div class="panel"><h3>নোটিশ</h3>${nt.filter(n => n.audience !== 'শিক্ষক').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(n => `<div style="margin-bottom:8px"><b>${esc(n.title)}</b> <span class="mut">${fmtDate(n.date)}</span><div style="white-space:pre-line">${esc(n.body)}</div></div>`).join('')}</div>` : ''}`;
 };
 
@@ -337,7 +339,7 @@ function startApp(prof) {
   const onCore = () => { if (S.refresh) S.refresh() };
   const err = e => console.warn('listen', e.code);
   if (S.role !== 'student') {
-    col('students').onSnapshot(s => { S.students = s.docs.map(d => ({ id: d.id, ...d.data() })); onCore() }, err);
+    col(isTeacherRole() ? 'sp' : 'students').onSnapshot(s => { S.students = s.docs.map(d => ({ id: d.id, ...d.data() })); onCore() }, err);
     col('batches').onSnapshot(s => { S.batches = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.name || '').localeCompare(b.name || '')); onCore() }, err);
     if (has('admin', 'accountant', 'operator')) col('staff').onSnapshot(s => { S.staff = s.docs.map(d => ({ id: d.id, ...d.data() })); onCore() }, err);
   }
@@ -348,9 +350,9 @@ function startApp(prof) {
     else if (!pageAllowed(S.page)) go(home());
     else if (S.role === 'student' && S.page) go(S.page);
   }, e => { console.warn('perms', e.code); if (!S._nav) { S._nav = 1; go(home()) } });
-  if (['teacher', 'student'].includes(S.role)) setTimeout(() => { if (!S._nav) { S._nav = 1; go(home()) } }, 4000);
+  if (['teacher', 'senior_teacher', 'student'].includes(S.role)) setTimeout(() => { if (!S._nav) { S._nav = 1; go(home()) } }, 4000);
   col('settings').doc('main').onSnapshot(s => { S.settings = s.exists ? s.data() : {}; buildMenu() }, err);
   if (has('admin', 'accountant', 'operator')) col('settings').doc('sms').onSnapshot(s => { S.sms = s.exists ? s.data() : {}; processPending() }, err);
-  buildMenu(); if (!['teacher', 'student'].includes(S.role)) { S._nav = 1; go('dashboard') }
+  buildMenu(); if (!['teacher', 'senior_teacher', 'student'].includes(S.role)) { S._nav = 1; go('dashboard') }
 }
 // boot() app3.js থেকে চালু হয়
