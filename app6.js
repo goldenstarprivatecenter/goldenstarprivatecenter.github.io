@@ -128,7 +128,7 @@
     $('#rs').onchange = show; show();
   };
   P.myfee = async () => {
-    const sid = myId(); if (!sid) return noStu(); const led = (await getAll('ledger', ['studentId', '==', sid])).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.type === 'charge' ? -1 : 1));
+    const sid = myId(); if (!sid) return noStu(); const sdoc = (S.students || []).find(x => x.id === sid) || (await col('students').doc(sid).get().then(d => ({ id: d.id, ...d.data() })).catch(() => null)); const led0 = await getAll('ledger', ['studentId', '==', sid]); const led = (sdoc ? withVirtual(sdoc, led0) : led0).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.type === 'charge' ? -1 : 1));
     const f = fin(led); let bal = 0;
     const rows = led.map(r => { const a = num(r.amount); if (r.type === 'charge') bal += a; else if (r.type === 'waiver') bal -= a; else bal -= a + num(r.discount); return [fmtDate(r.date), esc(r.receiptNo || ''), esc(r.head || ''), r.month ? monthName(r.month) : '', LT(r), r.type === 'charge' ? money(a) : '', r.type === 'payment' ? money(a) : r.type === 'waiver' ? money(a) : '', money(bal)] });
     main().innerHTML = `<div class="cards"><div class="card"><div class="n">${money(f.ch)}</div><div class="l">মোট ধার্য</div></div><div class="card"><div class="n" style="color:#0f6b4f">${money(f.pd)}</div><div class="l">মোট জমা</div></div><div class="card"><div class="n">${money(f.ds)}</div><div class="l">মওকুফ/ছাড়</div></div><div class="card ${f.due > 0 ? 'red' : ''}"><div class="n">${money(f.due)}</div><div class="l">বকেয়া</div></div></div><div class="panel"><h3>ফি লেজার (সম্পূর্ণ ইতিহাস)</h3>${TB('mfl', ['তারিখ', 'রশিদ', 'খাত', 'মাস', 'ধরন', 'ধার্য', 'জমা/মওকুফ', 'বকেয়া'], rows)}</div>`;

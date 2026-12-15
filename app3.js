@@ -101,10 +101,10 @@
       ['b3', 'অষ্টম শ্রেণি - ইংরেজি', 'অষ্টম', 1200, 'বৃহস্পতিবার', 'সকাল ০৯:০০টা - ১২:০০টা পর্যন্ত']
     ];
     const SUBJ = ['বাংলা', 'ইংরেজি', 'গণিত', 'বিজ্ঞান'];
-    const batches = bt.map(([k, name, className, monthlyFee, off, time]) => dm('demo_' + k, { name, className, status: 'active', routine: { from: daysAgo(30), time, days: Object.fromEntries(DAYS_FULL.map((dn, di) => [dn, dn === off ? { off: true, cells: [] } : { cells: di % 3 === 1 ? ['পরীক্ষা'] : [SUBJ[di % 4], 'ক্লাস:- ' + SUBJ[(di + 1) % 4]] }])) } }));
+    const batches = bt.map(([k, name, className, monthlyFee, off, time]) => dm('demo_' + k, { name, className, status: 'active', routine: { from: daysAgo(30), time, note: '১। সময়মতো উপস্থিত থাকবে।\n২। প্রতিদিন খাতা ও কলম আনবে।', days: Object.fromEntries(DAYS_FULL.map((dn, di) => [dn, dn === off ? { off: true, cells: [] } : { cells: di % 3 === 1 ? ['পরীক্ষা'] : [SUBJ[di % 4], 'ক্লাস:- ' + SUBJ[(di + 1) % 4]] }])) } }));
     const studs = NAMES.map((name, i) => {
       const b = bt[i % 3]; const n = String(i + 1).padStart(2, '0');
-      return { id: 'demo_s' + n, name, stdId: 'DEMO' + n, batchId: 'demo_' + b[0], roll: Math.floor(i / 3) + 1, guardianName: 'অভিভাবক ' + (i + 1), guardianPhone: '01000000' + String(101 + i), phone: '', grade: b[2], school: 'ডেমো স্কুল', admissionDate: addM(monthNow(), -2) + '-05', monthlyFee: b[3], status: 'active', address: 'ঢাকা', prev: '' };
+      return { id: 'demo_s' + n, name, stdId: 'DEMO' + n, batchId: 'demo_' + b[0], roll: ({ 'নবম': 9, 'দশম': 10, 'অষ্টম': 8 }[b[2]]) * 100 + Math.floor(i / 3) + 1, guardianName: 'অভিভাবক ' + (i + 1), guardianPhone: '01000000' + String(101 + i), phone: '', grade: String({ 'নবম': 9, 'দশম': 10, 'অষ্টম': 8 }[b[2]]), school: 'ডেমো স্কুল', admissionDate: addM(monthNow(), -2) + '-05', monthlyFee: b[3], status: 'active', address: 'ঢাকা', prev: '' };
     });
     const sItems = studs.map(({ id, ...data }) => dm(id, data));
     saveMany('staff', staff, 'ডেমো'); saveMany('batches', batches, 'ডেমো'); saveMany('students', sItems, 'ডেমো');
@@ -149,7 +149,7 @@
     saveMany('notices', [dm('demo_n1', { title: 'নতুন ব্যাচ শুরু (ডেমো)', body: 'আগামী সপ্তাহ থেকে নতুন ব্যাচের ক্লাস শুরু হবে।', audience: 'সবাই', date: t0 }), dm('demo_n2', { title: 'মডেল টেস্টের নির্দেশনা (ডেমো)', body: 'পরীক্ষার্থীরা অ্যাডমিট কার্ড সাথে আনবে।', audience: 'শিক্ষার্থী/অভিভাবক', date: daysAgo(1) })], 'ডেমো');
     const wr = []; for (let d = 0; d < Math.min(todayDay, 10); d++) { wr.push(dm(`demo_w_a${d}`, { staffId: 'demo_t2', date: daysAgo(d), classes: R(1, 2), note: 'গণিত' })) }
     saveMany('workRecords', wr, 'ডেমো');
-    const sa = []; for (let d = 0; d < 5; d++) ['demo_t1', 'demo_t2', 'demo_t3', 'demo_t4'].forEach(t => sa.push(dm(`${daysAgo(d)}_${t}`, { date: daysAgo(d), staffId: t, status: rnd() < .9 ? 'P' : 'A', inTime: '09:' + String(R(0, 40)).padStart(2, '0'), outTime: '17:' + String(R(0, 50)).padStart(2, '0') })));
+    const sa = []; for (let d = 0; d < 5; d++) ['demo_t1', 'demo_t2', 'demo_t3', 'demo_t4'].forEach(t => sa.push(dm(`${daysAgo(d)}_${t}`, { date: daysAgo(d), staffId: t, status: (t === 'demo_t3' && (d === 1 || d === 2)) ? 'A' : (t === 'demo_t3' ? 'P' : rnd() < .93 ? 'P' : 'A'), inTime: '09:' + String(R(0, 40)).padStart(2, '0'), outTime: '17:' + String(R(0, 50)).padStart(2, '0') })));
     saveMany('staffAtt', sa, 'ডেমো');
     saveMany('salaryPayments', [dm('demo_sp1', { staffId: 'demo_t1', month: m0, date: t0, amount: 6000, note: 'প্রথম কিস্তি', by: 'ডেমো' }), dm('demo_sp2', { staffId: 'demo_t1', month: m0, date: t0, amount: 3000, note: 'দ্বিতীয় কিস্তি', by: 'ডেমো' })], 'ডেমো');
     saveMany('leaves', [dm('demo_lv1', { staffId: 'demo_t2', staffName: 'সাবিনা ইয়াসমিন', from: daysAgo(-3), to: daysAgo(-2), reason: 'পারিবারিক কাজ', substitute: 'আনিসুর রহমান', status: 'pending', ts: new Date().toISOString() })], 'ডেমো');

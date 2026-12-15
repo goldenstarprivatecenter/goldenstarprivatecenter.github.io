@@ -305,7 +305,7 @@ P.me = async () => {
   const pa = permOK('me_attendance'), pr = permOK('me_results'), pf = permOK('me_fees'), pn = permOK('me_notices');
   const pb = permOK('me_routine');
   const [sd, att, res, led, nt] = await Promise.all([col('students').doc(sid).get(), pa ? getAll('attendance', ['studentId', '==', sid]) : [], pr ? getAll('results', ['studentId', '==', sid]) : [], pf ? getAll('ledger', ['studentId', '==', sid]) : [], pn ? getAll('notices') : []]);
-  const s = { id: sid, ...sd.data() }, f = fin(led), bt = pb && s.batchId ? await col('batches').doc(s.batchId).get().then(x => x.exists ? { id: x.id, ...x.data() } : null).catch(() => null) : null, pres = att.filter(a => a.status === 'P').length;
+  const s = { id: sid, ...sd.data() }, f = fin(withVirtual(s, led)), bt = pb && s.batchId ? await col('batches').doc(s.batchId).get().then(x => x.exists ? { id: x.id, ...x.data() } : null).catch(() => null) : null, pres = att.filter(a => a.status === 'P').length;
   main().innerHTML = `<div class="panel" style="display:flex;gap:14px">${s.photo ? `<img src="${s.photo}" style="width:90px;height:110px;object-fit:cover;border-radius:8px">` : ''}<div><h2 style="margin:0">${esc(s.name)}</h2><div class="mut">আইডি: ${s.stdId} · রোল: ${bn(s.roll || '')}</div></div></div>
    <div class="cards">${pa ? `<div class="card"><div class="n">${att.length ? bn(Math.round(pres / att.length * 100)) : '০'}%</div><div class="l">উপস্থিতি</div></div>` : ''}${pf ? `<div class="card ${f.due > 0 ? 'red' : ''}"><div class="n">${money(f.due)}</div><div class="l">বকেয়া</div></div>` : ''}</div>
    ${bt && bt.routine ? `<div class="panel"><h3>ক্লাস রুটিন</h3>${routineHtml(bt)}</div>` : ''}
