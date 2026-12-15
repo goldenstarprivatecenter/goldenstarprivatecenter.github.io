@@ -8,17 +8,13 @@ service cloud.firestore {
     function adm() { return isR(['admin', 'manager']); }
     function isT() { return isR(['teacher', 'senior_teacher']); }
 
-    // শিক্ষক/শিক্ষার্থীর অনুমতি: অ্যাডমিন যা টিক দেন (settings/perms), না দিলে ডিফল্ট
+    // শিক্ষক/শিক্ষার্থীর অনুমতি স্থির (সফটওয়্যারে বদলানো যায় না)
     function defs(r) {
       return r == 'teacher'
-        ? ['students', 'batches', 'marks', 'results']
+        ? ['students', 'batches', 'exams', 'marks', 'results']
         : ['me_attendance', 'me_results', 'me_fees', 'me_notices', 'me_routine'];
     }
-    function plist(r) {
-      return exists(/databases/$(database)/documents/settings/perms)
-        ? get(/databases/$(database)/documents/settings/perms).data.get(r, defs(r))
-        : defs(r);
-    }
+    function plist(r) { return defs(r); }
     function trole() { return prof().role == 'senior_teacher' ? 'teacher' : prof().role; }
     function can(k) {
       return ok() && (prof().role in ['admin', 'manager'] || (prof().role == 'senior_teacher' && k == 'exams') ||
@@ -112,7 +108,7 @@ service cloud.firestore {
 
     match /exams/{id} {
       allow read: if ok();
-      allow write: if adm() || isR(['senior_teacher']);
+      allow write: if adm() || isR(['teacher', 'senior_teacher']);
     }
 
     match /marks/{id} {
@@ -122,7 +118,7 @@ service cloud.firestore {
 
     match /results/{id} {
       allow read: if isR(['admin', 'manager', 'accountant']) || can('results') || mine('me_results');
-      allow write: if adm();
+      allow write: if adm() || can('results');
     }
 
     match /notices/{id} {

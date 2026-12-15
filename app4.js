@@ -2,8 +2,8 @@
 (window.__parts = window.__parts || []).push('app4.js');
 /* app4.js: রোল, অটো লগইন, পাসওয়ার্ড, স্টাফ, হাজিরা (ইন/আউট), ছুটি, বেতন (কিস্তি), শিক্ষক ড্যাশবোর্ড */
 (() => {
-  Object.assign(ROLES, { admin: 'অ্যাডমিন', manager: 'ম্যানেজার', teacher: 'স্টাফ (শিক্ষক)', senior_teacher: 'স্টাফ (শিক্ষক · পরীক্ষা তৈরি)', operator: 'স্টাফ (রিসিপশন)', staff: 'স্টাফ (অন্যান্য)', accountant: 'অ্যাকাউন্ট্যান্ট (পুরনো)', student: 'শিক্ষার্থী/অভিভাবক' });
-  delete SAL.revenue;
+  Object.assign(ROLES, { admin: 'অ্যাডমিন', manager: 'ম্যানেজার', teacher: 'স্টাফ', senior_teacher: 'স্টাফ', operator: 'হাজিরা মোবাইল', staff: 'স্টাফ', accountant: 'ম্যানেজার', student: 'শিক্ষার্থী/অভিভাবক' });
+  delete SAL.revenue; SAL.fixed = 'ফিক্সড বেতন'; SAL.perClass = 'ক্লাসভিত্তিক (প্রতি ক্লাস)'; SAL.mixed = 'ফিক্সড + ক্লাসভিত্তিক';
   document.head.insertAdjacentHTML('beforeend', '<style>.rt{border-collapse:collapse;width:100%}.rt td{border:1px solid #333;padding:8px 6px;text-align:center;white-space:normal;font-size:15px}.rt tr td:first-child{width:12%}#sat1 th,#sat1 td{white-space:nowrap}.tcell{display:flex;align-items:center;gap:6px;min-width:190px}.tcell input{width:125px!important;min-width:0;flex:none;padding:6px 8px}.tcell .btn{flex:none}</style>');
 
   /* ---- মেনু ও রোল ---- */
@@ -81,14 +81,17 @@
   /* ---- ইউজার ও রোল পেজ ---- */
   window.__usersBase = async () => {
     const u = await getAll('users'); S._us = u;
-    main().innerHTML = `<div class="bar"><button class="btn pri" data-act="newUser">+ অ্যাডমিন / ম্যানেজার / অন্য ইউজার</button><button class="btn" data-act="bulkLogins">⚙ লগইন তৈরি হয়নি এমন সবার লগইন বানান</button></div><p class="mut">শিক্ষার্থী ও শিক্ষক/স্টাফ যোগ করলে তার লগইন নিজে থেকেই তৈরি হয়। শিক্ষার্থীর আইডি = লগইন আইডি। শিক্ষক/স্টাফের মোবাইল নম্বর = লগইন আইডি।</p>` +
+    main().innerHTML = `<div class="bar"><button class="btn pri" data-act="newUser">+ এডমিন / ম্যানেজার ইউজার</button><button class="btn" data-act="newAttDev">📱 হাজিরা মোবাইল ইউজার</button><button class="btn" data-act="bulkLogins">⚙ লগইন তৈরি হয়নি এমন সবার লগইন বানান</button></div><p class="mut">শিক্ষার্থী ও শিক্ষক/স্টাফ যোগ করলে তার লগইন নিজে থেকেই তৈরি হয়। শিক্ষার্থীর আইডি = লগইন আইডি। শিক্ষক/স্টাফের মোবাইল নম্বর = লগইন আইডি।</p>` +
       TBAR('ut', 'ইউজার তালিকা') + TB('ut', ['নাম', 'লগইন আইডি', 'রোল', 'সংযুক্ত', 'অবস্থা', '~'], u.map(x => [esc(x.name), esc(loginOf(x)), ROLES[x.role] || x.role, x.studentId ? 'শিক্ষার্থী' : x.staffId ? 'স্টাফ/শিক্ষক' : '-', (x.active === false ? '<span class="pill r">বন্ধ</span>' : '<span class="pill g">সক্রিয়</span>') + (x.mustChange ? ' <span class="pill o">পাসওয়ার্ড বদলায়নি</span>' : ''), `~<button class="btn sm" data-act="editUser" data-id="${x.id}">এডিট</button> <button class="btn sm" data-act="resetPw" data-id="${x.id}">🔑 রিসেট</button>`]));
   };
-  const roleOpts = () => [['admin', 'অ্যাডমিন'], ['manager', 'ম্যানেজার']];
+  const roleOpts = () => [['admin', 'এডমিন'], ['manager', 'ম্যানেজার']];
   A.newUser = () => modal('নতুন ইউজার', `${F('নাম *', 'name', '', 'text', 'required')}${F('লগইন আইডি * (ইংরেজি/সংখ্যা)', 'login', '', 'text', 'required')}${SEL('রোল', 'role', roleOpts(), 'manager')}`, async d => {
     const c = await createLogin({ loginId: lid(d.login), name: d.name, role: d.role }); setTimeout(() => { showCreds([c]); P.users() }, 50);
   }, { saveText: 'তৈরি করুন' });
-  A.editUser = d => { const x = S._us.find(y => y.id === d.id); modal('ইউজার সম্পাদনা', `${F('নাম', 'name', x.name)}${SEL('রোল', 'role', Object.entries(ROLES), x.role)}${SEL('অবস্থা', 'active', [['true', 'সক্রিয়'], ['false', 'বন্ধ']], String(x.active !== false))}`, async f => {
+  A.newAttDev = () => modal('হাজিরা মোবাইল ইউজার', `<p class="mut">পুরনো মোবাইলে এই আইডি দিয়ে লগইন করে রাখলে সেখান থেকে শুধু শিক্ষার্থী ও শিক্ষক/স্টাফের দৈনিক হাজিরা নেওয়া যাবে। আর কিছু দেখা যাবে না।</p>${F('নাম', 'name', 'হাজিরা মোবাইল', 'text', 'required')}${F('লগইন আইডি * (ইংরেজি/সংখ্যা)', 'login', 'attendance1', 'text', 'required')}`, async d => {
+    const c = await createLogin({ loginId: lid(d.login), name: d.name, role: 'operator' }); setTimeout(() => { showCreds([c]); P.users() }, 50);
+  }, { saveText: 'তৈরি করুন' });
+  A.editUser = d => { const x = S._us.find(y => y.id === d.id); modal('ইউজার সম্পাদনা', `${F('নাম', 'name', x.name)}${SEL('রোল', 'role', [['admin', 'এডমিন'], ['manager', 'ম্যানেজার'], ['teacher', 'স্টাফ'], ['operator', 'হাজিরা মোবাইল'], ['student', 'শিক্ষার্থী']], ['senior_teacher', 'staff'].includes(x.role) ? 'teacher' : x.role === 'accountant' ? 'manager' : x.role)}${SEL('অবস্থা', 'active', [['true', 'সক্রিয়'], ['false', 'বন্ধ']], String(x.active !== false))}`, async f => {
     if (x.id === S.user.uid && (f.role !== S.role || f.active === 'false')) throw new Error('নিজের রোল/অ্যাক্সেস বদলানো যাবে না');
     await col('users').doc(x.id).set({ name: f.name, role: f.role, active: f.active === 'true' }, { merge: true }); audit('ইউজার পরিবর্তন', 'users', x.id, f.role); P.users() }) };
   async function resetLogin(u, uid) {
@@ -109,17 +112,17 @@
   };
 
   /* ---- শিক্ষক/স্টাফ ---- */
-  const acctRole = (ui, duty, canExam) => ui === 'admin' || ui === 'manager' ? ui : duty === 'reception' ? 'operator' : duty === 'other' ? 'staff' : (canExam === 'yes' ? 'senior_teacher' : 'teacher');
+  const acctRole = ui => ui === 'admin' || ui === 'manager' ? ui : 'teacher';
+  window.baseSalary = (s, cls) => s.salaryType === 'perClass' ? num(s.rate) * cls : s.salaryType === 'mixed' ? num(s.fixedPay) + num(s.rate) * cls : (s.fixedPay !== undefined && s.fixedPay !== '' ? num(s.fixedPay) : num(s.rate));
   staffForm = function (s = {}) {
-    const ui0 = s.role === 'admin' ? 'admin' : s.role === 'manager' ? 'manager' : 'staff', duty0 = s.duty || (s.role === 'operator' ? 'reception' : s.role === 'staff' ? 'other' : 'teacher');
-    const uiOpts = S.role === 'admin' ? [['staff', 'স্টাফ'], ['manager', 'ম্যানেজার'], ['admin', 'অ্যাডমিন']] : [['staff', 'স্টাফ']];
-    modal(s.id ? 'স্টাফ সম্পাদনা' : 'নতুন শিক্ষক / স্টাফ', `<div class="grid">${F('নাম *', 'name', s.name, 'text', 'required')}${F('পদবি', 'post', s.post)}${F('মোবাইল * (এটিই লগইন আইডি)', 'phone', s.phone, 'tel', 'required')}${F('বিষয়ের দায়িত্ব', 'subject', s.subject)}${F('নিয়োগের তারিখ', 'joinDate', s.joinDate, 'date')}${F('ঠিকানা', 'address', s.address)}
-     ${SEL('সফটওয়্যারে ভূমিকা', 'uiRole', uiOpts, ui0)}${SEL('স্টাফের দায়িত্ব (শুধু "স্টাফ" হলে)', 'duty', [['teacher', 'শিক্ষক / শিক্ষিকা'], ['reception', 'রিসিপশনিস্ট / অপারেটর (শিক্ষার্থী ও স্টাফের হাজিরা নেবেন)'], ['other', 'অন্যান্য']], duty0)}${SEL('পরীক্ষা তৈরি করতে পারবেন? (শিক্ষকের জন্য)', 'canExam', [['no', 'না'], ['yes', 'হ্যাঁ']], s.role === 'senior_teacher' ? 'yes' : 'no')}
-     ${SEL('বেতনের ধরন', 'salaryType', Object.entries(SAL), s.salaryType || 'fixed')}${F('রেট (মাসিক বেতন / প্রতি ক্লাস টাকা)', 'rate', s.rate ?? '', 'number')}${SEL('অবস্থা', 'status', [['active', 'সক্রিয়'], ['inactive', 'নিষ্ক্রিয়']], s.status || 'active')}</div>${s.id ? '' : '<p class="mut">সেভ করলে এই মোবাইল নম্বর দিয়ে লগইন নিজে থেকেই তৈরি হবে।</p>'}`,
+    const ui0 = s.role === 'admin' ? 'admin' : s.role === 'manager' || s.role === 'accountant' ? 'manager' : 'staff';
+    const uiOpts = S.role === 'admin' ? [['staff', 'স্টাফ'], ['manager', 'ম্যানেজার'], ['admin', 'এডমিন']] : [['staff', 'স্টাফ']];
+    modal(s.id ? 'স্টাফ সম্পাদনা' : 'নতুন শিক্ষক / স্টাফ', `<div class="grid">${F('নাম *', 'name', s.name, 'text', 'required')}${F('পদবি', 'post', s.post)}${F('মোবাইল * (এটিই লগইন আইডি)', 'phone', s.phone, 'tel', 'required')}${F('নিয়োগের তারিখ', 'joinDate', s.joinDate, 'date')}${F('ঠিকানা', 'address', s.address)}
+     ${SEL('সফটওয়্যারে ভূমিকা', 'uiRole', uiOpts, ui0)}${SEL('বেতনের ধরন', 'salaryType', Object.entries(SAL), s.salaryType || 'fixed')}${F('ফিক্সড বেতন (মাসিক টাকা)', 'fixedPay', s.fixedPay ?? (s.salaryType === 'perClass' ? '' : (s.rate ?? '')), 'number')}${F('রেট (প্রতি ক্লাস টাকা)', 'rate', s.salaryType === 'perClass' || s.salaryType === 'mixed' ? (s.rate ?? '') : '', 'number')}${SEL('অবস্থা', 'status', [['active', 'সক্রিয়'], ['inactive', 'নিষ্ক্রিয়']], s.status || 'active')}</div>${s.id ? '' : '<p class="mut">সেভ করলে এই মোবাইল নম্বর দিয়ে লগইন নিজে থেকেই তৈরি হবে।</p>'}`,
       async d => {
         const phone = d.phone.replace(/\D/g, ''); if (phone.length < 6) throw new Error('সঠিক মোবাইল নম্বর দিন');
-        const role = acctRole(d.uiRole, d.duty, d.canExam);
-        const data = { name: d.name.trim(), post: d.post, phone, subject: d.subject, joinDate: d.joinDate, address: d.address, role, duty: d.uiRole === 'staff' ? d.duty : '', salaryType: d.salaryType, rate: num(d.rate), status: d.status };
+        const role = acctRole(d.uiRole);
+        const data = { name: d.name.trim(), post: d.post, phone, joinDate: d.joinDate, address: d.address, role, salaryType: d.salaryType, fixedPay: num(d.fixedPay), rate: num(d.rate), status: d.status };
         const id = save('staff', s.id, data);
         if (!s.id) createLogin({ loginId: phone, name: data.name, role, staffId: id }).then(c => showCreds([c])).catch(e => toast('লগইন তৈরি হয়নি: ' + e.message, 1));
         else if (s.role !== role || s.status !== d.status || s.name !== data.name) col('users').where('staffId', '==', id).get().then(q => q.docs.forEach(x => x.ref.update({ role, name: data.name, active: d.status !== 'inactive' }))).catch(e => toast('রোল আপডেট হয়নি: ' + e.message, 1));
@@ -128,7 +131,7 @@
   A.resetStaffPw = async d => { const q = await col('users').where('staffId', '==', d.id).get(); if (q.empty) return toast('এই স্টাফের লগইন নেই। "ইউজার ও রোল" থেকে বানান', 1); const x = q.docs[0]; if (!confirm('পাসওয়ার্ড রিসেট করবেন?')) return; const c = await resetLogin(x.data(), x.id); if (c) showCreds([c]) };
   P.staff = () => {
     main().innerHTML = `<div class="tabs"><button class="tab on" data-tab="l">প্রোফাইল</button><button class="tab" data-tab="w">কাজের রেকর্ড (ক্লাস সংখ্যা)</button></div><div id="tabc"></div>`;
-    const list = () => { const draw = () => $('#tabc').innerHTML = '<div class="bar"><button class="btn pri" data-act="newStaff">+ নতুন শিক্ষক / স্টাফ</button></div>' + TBAR('stf', 'শিক্ষক ও স্টাফ তালিকা') + TB('stf', ['নাম', 'পদবি', 'মোবাইল (লগইন আইডি)', 'বিষয়', 'রোল', 'বেতনের ধরন', 'রেট', 'অবস্থা', '~'], S.staff.map(s => [esc(s.name), esc(s.post || ''), bn(s.phone || ''), esc(s.subject || ''), ROLES[s.role] || 'শিক্ষক', SAL[s.salaryType] || '', money(s.rate), s.status === 'inactive' ? '<span class="pill">নিষ্ক্রিয়</span>' : '<span class="pill g">সক্রিয়</span>', `~<button class="btn sm" data-act="editStaff" data-id="${s.id}">এডিট</button> <button class="btn sm" data-act="resetStaffPw" data-id="${s.id}">🔑</button> <button class="btn sm red" data-act="delStaff" data-id="${s.id}">✕</button>`])); draw(); S.refresh = draw };
+    const list = () => { const draw = () => $('#tabc').innerHTML = '<div class="bar"><button class="btn pri" data-act="newStaff">+ নতুন শিক্ষক / স্টাফ</button></div>' + TBAR('stf', 'শিক্ষক ও স্টাফ তালিকা') + TB('stf', ['নাম', 'পদবি', 'মোবাইল (লগইন আইডি)', 'রোল', 'বেতনের ধরন', 'ফিক্সড বেতন', 'রেট/ক্লাস', 'অবস্থা', '~'], S.staff.map(s => [esc(s.name), esc(s.post || ''), esc(s.phone || ''), ROLES[s.role] || 'স্টাফ', SAL[s.salaryType] || '', s.salaryType === 'perClass' ? '—' : money(s.fixedPay ?? s.rate), s.salaryType === 'fixed' ? '—' : money(s.rate), s.status === 'inactive' ? '<span class="pill">নিষ্ক্রিয়</span>' : '<span class="pill g">সক্রিয়</span>', `~<button class="btn sm" data-act="editStaff" data-id="${s.id}">এডিট</button> <button class="btn sm" data-act="resetStaffPw" data-id="${s.id}">🔑</button> <button class="btn sm red" data-act="delStaff" data-id="${s.id}">✕</button>`])); draw(); S.refresh = draw };
     const work = () => { $('#tabc').innerHTML = `<div class="bar"><input type="month" id="wm" value="${monthNow()}"><button class="btn pri" data-act="newWork">+ রেকর্ড যোগ</button></div><div id="wout"></div>`;
       const draw = async () => { const m = $('#wm').value; const r = (await getRange('workRecords', m + '-01', m + '-31')).sort((a, b) => a.date.localeCompare(b.date)); const sum = {}; r.forEach(x => sum[x.staffId] = (sum[x.staffId] || 0) + num(x.classes));
         $('#wout').innerHTML = `<div class="cards">${Object.entries(sum).map(([k, v]) => `<div class="card"><div class="n">${bn(v)}</div><div class="l">${esc(staffName(k))} (ক্লাস)</div></div>`).join('')}</div>` + TB('wt', ['তারিখ', 'নাম', 'ক্লাস', 'বিবরণ', '~'], r.map(x => [fmtDate(x.date), esc(staffName(x.staffId)), bn(x.classes), esc(x.note || ''), `~<button class="btn sm red" data-act="delWork" data-id="${x.id}">✕</button>`])) };
@@ -197,7 +200,7 @@
   function payData(s) {
     const { m, wr, saved, prev, pays, ppays } = PR; const v = saved.find(x => x.staffId === s.id) || {}, pv = prev.find(x => x.staffId === s.id);
     const cls = wr.filter(r => r.staffId === s.id).reduce((a, r) => a + num(r.classes), 0);
-    const calc = s.salaryType === 'perClass' ? num(s.rate) * cls : num(s.rate);
+    const calc = baseSalary(s, cls);
     const carry = pv ? Math.max(0, num(pv.net) + num(pv.carry) - (sumBy(ppays)[s.id] || 0)) : 0;
     return { v, cls, base: v.base !== undefined ? num(v.base) : calc, carry, paid: sumBy(pays)[s.id] || 0, mine: pays.filter(p => p.staffId === s.id) };
   }
@@ -205,7 +208,7 @@
     const { m, sa } = PR; const absd = {}; sa.filter(x => x.status === 'A').forEach(x => absd[x.staffId] = (absd[x.staffId] || 0) + 1);
     const rows = S.staff.filter(s => s.status !== 'inactive').map(s => {
       const d = payData(s), inp = (k, val) => `<input type="number" class="pi" data-k="${k}" value="${num(val)}" style="width:90px">`;
-      return `<tr data-sid="${s.id}" data-carry="${d.carry}" data-paid="${d.paid}"><td>${esc(s.name)}<div class="mut" style="font-size:12px">${esc(s.post || '')}</div></td><td>${SAL[s.salaryType] || ''}${s.salaryType === 'perClass' ? ' (' + bn(d.cls) + ' ক্লাস)' : ''}${absd[s.id] ? `<div class="mut" style="font-size:12px">অনুপস্থিত ${bn(absd[s.id])} দিন</div>` : ''}</td><td>${inp('base', d.base)}</td><td>${inp('ot', d.v.ot)}</td><td>${inp('bonus', d.v.bonus)}</td><td>${inp('adv', d.v.adv)}</td><td>${inp('ded', d.v.ded)}</td><td>${d.carry ? money(d.carry) : '—'}</td><td class="pay"><b></b></td><td>${money(d.paid)}</td><td class="rem"><b></b></td><td class="np"><button class="btn sm" data-act="paySave">সেভ</button> <button class="btn sm" data-act="payAdd">💵 পেমেন্ট</button> <button class="btn sm" data-act="slip">স্লিপ</button></td></tr>`;
+      return `<tr data-sid="${s.id}" data-carry="${d.carry}" data-paid="${d.paid}"><td>${esc(s.name)}<div class="mut" style="font-size:12px">${esc(s.post || '')}</div></td><td>${SAL[s.salaryType] || ''}${s.salaryType === 'perClass' || s.salaryType === 'mixed' ? ' (' + bn(d.cls) + ' ক্লাস)' : ''}${absd[s.id] ? `<div class="mut" style="font-size:12px">অনুপস্থিত ${bn(absd[s.id])} দিন</div>` : ''}</td><td>${inp('base', d.base)}</td><td>${inp('ot', d.v.ot)}</td><td>${inp('bonus', d.v.bonus)}</td><td>${inp('adv', d.v.adv)}</td><td>${inp('ded', d.v.ded)}</td><td>${d.carry ? money(d.carry) : '—'}</td><td class="pay"><b></b></td><td>${money(d.paid)}</td><td class="rem"><b></b></td><td class="np"><button class="btn sm" data-act="paySave">সেভ</button> <button class="btn sm" data-act="payAdd">💵 পেমেন্ট</button> <button class="btn sm" data-act="slip">স্লিপ</button></td></tr>`;
     }).join('');
     $('#pout').innerHTML = TBAR('pt', 'বেতন শিট - ' + monthName(m)) + `<p class="mut">"সেভ" চেপে হিসাব রাখুন, তারপর "পেমেন্ট" দিয়ে এক বা একাধিক কিস্তিতে টাকা দিন। যা বাকি থাকবে তা পরের মাসের শিটে নিজে থেকে যোগ হবে।</p><div class="tw"><table id="pt"><thead><tr><th>নাম</th><th>ধরন</th><th>মূল বেতন</th><th>ওভারটাইম</th><th>বোনাস</th><th>অগ্রিম কর্তন</th><th>অন্য কর্তন</th><th>আগের বাকি</th><th>মোট প্রদেয়</th><th>প্রদত্ত</th><th>বাকি</th><th class="np"></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="8">মোট</td><td id="pt1"></td><td id="pt2"></td><td id="pt3"></td><td class="np"></td></tr></tfoot></table></div>`;
     const calc = tr => { const g = k => num($(`[data-k=${k}]`, tr).value); const net = g('base') + g('ot') + g('bonus') - g('adv') - g('ded'), pay = net + num(tr.dataset.carry), rem = pay - num(tr.dataset.paid); $('.pay b', tr).textContent = money(pay); $('.rem b', tr).textContent = money(rem); return [pay, num(tr.dataset.paid), rem] };
