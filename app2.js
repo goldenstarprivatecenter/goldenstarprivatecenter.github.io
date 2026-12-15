@@ -283,7 +283,7 @@ A.backup = async () => { toast('ব্যাকআপ তৈরি হচ্ছ�
 /* ================= settings ================= */
 P.settings = async () => {
   const s = S.settings, g = S.sms || {};
-  main().innerHTML = `<form class="panel" id="sf"><h3>প্রতিষ্ঠানের তথ্য</h3><div class="grid">${F('প্রতিষ্ঠানের নাম', 'name', s.name)}${F('ঠিকানা', 'address', s.address)}${F('মোবাইল', 'phone', s.phone)}${F('পরিচালক/অধ্যক্ষের নাম', 'director', s.director)}${F('নতুন ইউজারের ডিফল্ট পাসওয়ার্ড (ফাঁকা = প্রতিবার র‍্যান্ডম)', 'defaultPassword', (S.sms || {}).defaultPassword || '')}</div>
+  main().innerHTML = `<form class="panel" id="sf"><h3>প্রতিষ্ঠানের তথ্য</h3><div class="grid">${F('প্রতিষ্ঠানের নাম', 'name', s.name)}${F('ঠিকানা', 'address', s.address)}${F('মোবাইল', 'phone', s.phone)}${F('পরিচালক/অধ্যক্ষের নাম', 'director', s.director)}${F('নতুন ইউজারের ডিফল্ট পাসওয়ার্ড (ফাঁকা = প্রতিবার র‍্যান্ডম)', 'defaultPassword', (S.sms || {}).defaultPassword || '')}${F('শিক্ষার্থী আইডির বছর (২ অঙ্ক, যেমন 27)', 'idYear', (S.sms || {}).idYear || '', 'text', 'maxlength="2" placeholder="ফাঁকা = চলতি বছর"')}</div>
    <div class="grid"><label class="f"><span>লোগো</span><input type="file" id="lg" accept="image/*"></label><label class="f"><span>পরিচালকের স্বাক্ষর (সাদা ব্যাকগ্রাউন্ডে ছবি)</span><input type="file" id="sg" accept="image/*"></label></div>
    ${s.logo ? `<img src="${s.logo}" style="height:40px">` : ''} ${s.sign ? `<img src="${s.sign}" style="height:40px">` : ''}
    <h3 style="margin-top:16px">SMS টেমপ্লেট</h3><label class="f"><span><input type="checkbox" name="autoSmsAbsent" ${s.autoSmsAbsent ? 'checked' : ''}> হাজিরা সেভ করলে অনুপস্থিতদের অভিভাবকের কাছে স্বয়ংক্রিয় SMS যাবে</span></label>
@@ -296,7 +296,7 @@ P.settings = async () => {
   $('#sg').onchange = async e => pend.sign = await shrinkImage(e.target.files[0], 300, 120, .85);
   $('#sf').onsubmit = e => { e.preventDefault(); const d = fd(e.target);
     save('settings', 'main', { name: d.name, address: d.address, phone: d.phone, director: d.director, autoSmsAbsent: !!d.autoSmsAbsent, tplAbsent: d.tplAbsent, tplDue: d.tplDue, tplResult: d.tplResult, ...pend });
-    S.sms = { url: d.url.trim(), key: d.key.trim(), sender: d.sender.trim(), defaultPassword: (d.defaultPassword || '').trim() }; save('settings', 'sms', S.sms); toast('সেটিংস সেভ হয়েছে') };
+    S.sms = { url: d.url.trim(), key: d.key.trim(), sender: d.sender.trim(), defaultPassword: (d.defaultPassword || '').trim(), idYear: String(d.idYear || '').replace(/\D/g, '').slice(0, 2) }; save('settings', 'sms', S.sms); toast('সেটিংস সেভ হয়েছে') };
 };
 
 /* ================= student / parent portal ================= */

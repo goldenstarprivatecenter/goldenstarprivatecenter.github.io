@@ -186,10 +186,56 @@
     } catch (e) { toast('মুছতে সমস্যা: ' + e.message, 1) }
   };
 
+  /* ===== সব ডেটা মুছে নতুন শুরু (আসল ডেটা) ===== */
+  A.wipeAll = () => {
+    if (!has('admin') || S.role !== 'admin') return toast('শুধু এডমিন পারবেন', 1);
+    modal('⚠ সব ডেটা মুছে নতুন শুরু', `<p style="color:#b42318"><b>এটি ফেরত আনা যাবে না।</b> শিক্ষার্থী, হাজিরা, ফি/লেজার, খরচ, বেতন, ক্যাশবুক, পরীক্ষা/নম্বর/ফলাফল, নোটিশ, ছুটি, স্টাফ-হাজিরা, ডেমো ডেটা — সব মুছে যাবে। আপনার প্রতিষ্ঠানের তথ্য (নাম, ঠিকানা, লোগো), সেটিংস এবং এডমিন/ম্যানেজার লগইন থাকবে।</p>
+      <label class="f"><span><input type="checkbox" name="b" checked> ব্যাচ ও রুটিনও মুছুন</span></label>
+      <label class="f"><span><input type="checkbox" name="s" checked> শিক্ষক/স্টাফ (ও তাদের লগইন) মুছুন</span></label>
+      <p class="mut">নিশ্চিত করতে নিচে <b>মুছুন</b> লিখুন:</p>${F('', 'ok', '')}`,
+      async d => {
+        if ((d.ok || '').trim() !== 'মুছুন') throw new Error('"মুছুন" লিখুন');
+        if (!navigator.onLine) throw new Error('মুছতে ইন্টারনেট লাগবে');
+        setTimeout(() => runWipe(!!d.b, !!d.s), 50);
+      }, { saveText: 'সব মুছে ফেলুন' });
+  };
+  async function runWipe(delBatches, delStaff) {
+    toast('মুছে ফেলা হচ্ছে… অপেক্ষা করুন'); let n = 0;
+    const wipeCol = async c => { n += await delQuery(col(c)) };
+    try {
+      const cols = ['students', 'sp', 'attendance', 'ledger', 'expenses', 'payroll', 'salaryPayments', 'workRecords', 'staffAtt', 'leaves', 'exams', 'marks', 'results', 'notices', 'smsLog', 'cashbook'];
+      if (delBatches) cols.push('batches');
+      for (const c of cols) await wipeCol(c);
+      /* লগইন: শিক্ষার্থী (ও ঐচ্ছিক স্টাফ) ইউজার মুছি; একই আইডি আবার বানাতে loginMap-এর ভার্সন এক ধাপ বাড়াই */
+      const us = await getAll('users');
+      for (const u of us) {
+        const isStu = u.role === 'student', isStaffLogin = !['admin', 'manager', 'accountant', 'student'].includes(u.role);
+        if (!(isStu || (delStaff && isStaffLogin))) continue;
+        await col('users').doc(u.id).delete(); n++;
+        if (u.loginId) await col('loginMap').doc(u.loginId).set({ v: (u.ver || 1) + 1 }); 
+      }
+      if (delStaff) {
+        const st = await getAll('staff'); for (const s of st) { if (s.role === 'admin' || s.role === 'manager') continue; await col('staff').doc(s.id).delete(); n++ }
+      }
+      audit('সব ডেটা মুছে নতুন শুরু', 'system', '', n + 'টি রেকর্ড');
+      toast(bn(n) + 'টি রেকর্ড মুছে গেছে। নতুন করে শুরু করুন'); setTimeout(() => location.reload(), 1500);
+    } catch (e) { toast('মুছতে সমস্যা: ' + e.message, 1) }
+  }
+
   const demoPanel = () => `<div class="panel"><h3>🧪 ডেমো ডেটা (টেস্টের জন্য) <span class="pill g">সংস্করণ ${window.APP_VER}</span></h3><p class="mut">৩০ জন ডেমো শিক্ষার্থী (আইডি DEMO01 – DEMO30), ৩টি ব্যাচ (রুটিনসহ), স্টাফ, হাজিরা, ফি/বকেয়া, খরচ, ৭ বিষয়ের মডেল টেস্ট ও ফলাফল, বেতন কিস্তি, ছুটির আবেদন এবং ৪টি ডেমো লগইন তৈরি হবে: সিনিয়র শিক্ষক <b>01000000001</b>, শিক্ষক <b>01000000002</b>, রিসিপশন <b>01000000004</b>, ম্যানেজার <b>demomanager</b>, শিক্ষার্থী <b>demo01</b> (পাসওয়ার্ড তৈরির সময় একবার দেখাবে)। ডেমো অভিভাবকদের নম্বর সবই অকার্যকর, তাই টেস্টে কোনো আসল মানুষের কাছে SMS যাবে না। টেস্ট শেষে নিচের বাটনে সব মুছে ফেলুন।</p><button class="btn pri" data-act="seedDemo">ডেমো ডেটা তৈরি করুন</button> <button class="btn red" data-act="clearDemo">ডেমো ডেটা মুছুন</button></div>`;
-  const _set = P.settings; P.settings = async () => { await _set(); main().insertAdjacentHTML('afterbegin', `<div class="panel"><b>সফটওয়্যার সংস্করণ:</b> ${window.APP_VER}</div>`); main().insertAdjacentHTML('beforeend', demoPanel()) };
+  const _set = P.settings; P.settings = async () => { await _set(); main().insertAdjacentHTML('afterbegin', `<div class="panel"><b>সফটওয়্যার সংস্করণ:</b> ${window.APP_VER}</div>`); main().insertAdjacentHTML('beforeend', demoPanel() + (S.role === 'admin' ? '<div class="panel" style="border-color:#f3b4ae"><h3>🗑 নতুন করে শুরু</h3><p class="mut">টেস্ট শেষে সব এন্ট্রি মুছে আসল ডেটা দিয়ে শুরু করতে।</p><button class="btn" style="color:#b42318" data-act="wipeAll">সব ডেটা মুছে নতুন শুরু</button></div>' : '')) };
+  /* অফলাইনে ভর্তি হওয়া শিক্ষার্থীদের লগইন, ইন্টারনেট থাকলে এডমিন/ম্যানেজার ড্যাশবোর্ড খুললেই নিজে থেকে তৈরি হয় (পাসওয়ার্ড = অভিভাবকের মোবাইল) */
+  async function autoFillLogins() {
+    if (!has('admin') || window.__autoLg || !navigator.onLine || !window.__createLogin) return; window.__autoLg = 1;
+    try {
+      const have = new Set((await getAll('users')).filter(u => u.role === 'student').map(u => u.studentId));
+      const miss = S.students.filter(s => s.status !== 'inactive' && /^\d{6}$/.test(String(s.stdId || '')) && !have.has(s.id));
+      let ok = 0; for (const s of miss.slice(0, 60)) { try { await window.__createLogin({ loginId: String(s.stdId), name: s.name, role: 'student', studentId: s.id }); ok++ } catch (e) { } }
+      if (ok) toast(bn(ok) + ' জন শিক্ষার্থীর লগইন তৈরি হয়েছে (পাসওয়ার্ড = অভিভাবকের মোবাইল নম্বর)');
+    } catch (e) { console.warn('autoFillLogins', e) }
+  }
   const _dash = P.dashboard;
-  P.dashboard = async () => { if (S.role === 'operator') return go('attendance'); await _dash(); if (has('admin') && !S.students.length) main().insertAdjacentHTML('afterbegin', '<div class="panel" style="border-color:#7ee0b2">👋 এখনো কোনো তথ্য নেই। সফটওয়্যার ঘুরে দেখতে ডেমো ডেটা তৈরি করতে পারেন। <button class="btn pri sm" data-act="seedDemo">ডেমো ডেটা তৈরি করুন</button></div>') };
+  P.dashboard = async () => { if (S.role === 'operator') return go('attendance'); await _dash(); autoFillLogins(); if (has('admin') && !S.students.length) main().insertAdjacentHTML('afterbegin', '<div class="panel" style="border-color:#7ee0b2">👋 এখনো কোনো তথ্য নেই। সফটওয়্যার ঘুরে দেখতে ডেমো ডেটা তৈরি করতে পারেন। <button class="btn pri sm" data-act="seedDemo">ডেমো ডেটা তৈরি করুন</button></div>') };
 
 
   /* ================= রোল অনুমতি (শিক্ষক / শিক্ষার্থী) ================= */

@@ -230,8 +230,9 @@ document.addEventListener('click', e => {
 
 /* ================= students ================= */
 function nextStdId() {
-  const yy = today().slice(2, 4);
-  const nums = S.students.map(s => +String(s.stdId || '').slice(2)).filter(n => n > 0);
+  /* আইডি = বছর(২ অঙ্ক) + ৪ অঙ্কের ক্রম। বছর সেটিংসে বদলানো যায়; প্রতি বছরের ক্রম ০০০১ থেকে শুরু */
+  const yy = String((S.sms || {}).idYear || '').replace(/\D/g, '').slice(0, 2).padStart(2, '0') !== '00' && (S.sms || {}).idYear ? String(S.sms.idYear).slice(0, 2) : today().slice(2, 4);
+  const nums = S.students.map(s => String(s.stdId || '')).filter(id => /^\d{6}$/.test(id) && id.slice(0, 2) === yy).map(id => +id.slice(2));
   return yy + String(Math.max(0, ...nums) + 1).padStart(4, '0');
 }
 const GRADES = [3, 4, 5, 6, 7, 8, 9, 10], ORDN = { 3: '৩য়', 4: '৪র্থ', 5: '৫ম', 6: '৬ষ্ঠ', 7: '৭ম', 8: '৮ম', 9: '৯ম', 10: '১০ম' };

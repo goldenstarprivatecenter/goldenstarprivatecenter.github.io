@@ -19,9 +19,13 @@
   const loginEmail = (id, v) => id.includes('@') ? id : (v > 1 ? `${id}.v${v}@coaching.local` : `${id}@coaching.local`);
   const loginOf = u => u.loginId || String(u.email || '').replace('@coaching.local', '').replace(/\.v\d+$/, '');
   const defaultPw = () => { const p = String((S.sms || {}).defaultPassword || '').trim(); return p.length >= 6 ? p : String(Math.floor(100000 + Math.random() * 900000)) };
-  async function createLogin({ loginId, name, role, studentId = '', staffId = '', ver = 1, active = true, demo = false }) {
+  const phonePw = st => { for (const v of [st.guardianPhone, st.phone]) { const p = String(v || '').replace(/\D/g, ''); if (p.length >= 6) return p } return '' };
+  async function createLogin({ loginId, name, role, studentId = '', staffId = '', ver = 1, active = true, demo = false, pw = '' }) {
     if (!navigator.onLine) throw new Error('লগইন তৈরিতে ইন্টারনেট লাগবে');
-    const password = defaultPw(), email = loginEmail(loginId, ver);
+    if (ver === 1) { try { const mm = await col('loginMap').doc(loginId).get(); if (mm.exists) ver = mm.data().v || 1 } catch (e) {} }
+    /* শিক্ষার্থীর পাসওয়ার্ড = অভিভাবকের (না থাকলে নিজের) মোবাইল নম্বর; প্রথম লগইনে বদলাতে হয় */
+    if (!pw && role === 'student' && studentId) { const st = (S.students || []).find(x => x.id === studentId); if (st) pw = phonePw(st) }
+    const password = pw || defaultPw(), email = loginEmail(loginId, ver);
     const app2 = firebase.initializeApp(cfg, 'sec' + Date.now() + Math.floor(Math.random() * 1000)); let uid;
     try { const c = await app2.auth().createUserWithEmailAndPassword(email, password); uid = c.user.uid; await app2.auth().signOut() }
     catch (e) { throw new Error(e.code === 'auth/email-already-in-use' ? `আইডি "${loginId}" আগে থেকেই আছে` : e.message) }
@@ -48,7 +52,7 @@
   remove = function (c, id, msg) { const ok = _remove(c, id, msg); if (ok && c === 'students') { col('sp').doc(id).delete().catch(() => {}); col('users').where('studentId', '==', id).get().then(s => s.docs.forEach(d => d.ref.delete())).catch(() => {}) } return ok };
   async function autoStudentLogin(id, data) {
     if (!navigator.onLine) return toast('অফলাইন: লগইন পরে "ইউজার ও রোল" পেজ থেকে তৈরি করুন');
-    try { showCreds([await createLogin({ loginId: lid(data.stdId), name: data.name, role: 'student', studentId: id })]) } catch (e) { toast('শিক্ষার্থীর লগইন তৈরি হয়নি: ' + e.message, 1) }
+    try { showCreds([await createLogin({ loginId: lid(data.stdId), name: data.name, role: 'student', studentId: id, pw: phonePw(data) })]) } catch (e) { toast('শিক্ষার্থীর লগইন তৈরি হয়নি: ' + e.message, 1) }
   }
 
   /* ---- পাসওয়ার্ড পরিবর্তন ---- */
@@ -81,7 +85,7 @@
   /* ---- ইউজার ও রোল পেজ ---- */
   window.__usersBase = async () => {
     const u = await getAll('users'); S._us = u;
-    main().innerHTML = `<div class="bar"><button class="btn pri" data-act="newUser">+ এডমিন / ম্যানেজার ইউজার</button><button class="btn" data-act="newAttDev">📱 হাজিরা মোবাইল ইউজার</button><button class="btn" data-act="bulkLogins">⚙ লগইন তৈরি হয়নি এমন সবার লগইন বানান</button></div><p class="mut">শিক্ষার্থী ও শিক্ষক/স্টাফ যোগ করলে তার লগইন নিজে থেকেই তৈরি হয়। শিক্ষার্থীর আইডি = লগইন আইডি। শিক্ষক/স্টাফের মোবাইল নম্বর = লগইন আইডি।</p>` +
+    main().innerHTML = `<div class="bar"><button class="btn pri" data-act="newUser">+ এডমিন / ম্যানেজার ইউজার</button><button class="btn" data-act="newAttDev">📱 হাজিরা মোবাইল ইউজার</button></div><p class="mut">শিক্ষার্থী ও শিক্ষক/স্টাফ যোগ করলে তার লগইন নিজে থেকেই তৈরি হয়। শিক্ষার্থীর আইডি = লগইন আইডি। শিক্ষক/স্টাফের মোবাইল নম্বর = লগইন আইডি।</p>` +
       TBAR('ut', 'ইউজার তালিকা') + TB('ut', ['নাম', 'লগইন আইডি', 'রোল', 'সংযুক্ত', 'অবস্থা', '~'], u.map(x => [esc(x.name), esc(loginOf(x)), ROLES[x.role] || x.role, x.studentId ? 'শিক্ষার্থী' : x.staffId ? 'স্টাফ/শিক্ষক' : '-', (x.active === false ? '<span class="pill r">বন্ধ</span>' : '<span class="pill g">সক্রিয়</span>') + (x.mustChange ? ' <span class="pill o">পাসওয়ার্ড বদলায়নি</span>' : ''), `~<button class="btn sm" data-act="editUser" data-id="${x.id}">এডিট</button> <button class="btn sm" data-act="resetPw" data-id="${x.id}">🔑 রিসেট</button>`]));
   };
   const roleOpts = () => [['admin', 'এডমিন'], ['manager', 'ম্যানেজার']];
@@ -231,4 +235,13 @@
   };
 
   window.t12 = window.t12 || (t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return bn(((h + 11) % 12) + 1) + ':' + bn(String(m).padStart(2, '0')) + (h >= 12 ? ' PM' : ' AM') });
+
+  /* সব পাসওয়ার্ড ঘরে 👁 দেখা/লুকানোর বাটন */
+  const addEye = root => (root.querySelectorAll ? root.querySelectorAll('input[type=password]:not([data-eye])') : []).forEach(inp => {
+    inp.dataset.eye = '1'; const b = document.createElement('button'); b.type = 'button'; b.textContent = '👁 দেখুন'; b.className = 'btn sm'; b.style.cssText = 'margin-top:4px;display:block';
+    b.onclick = e => { e.preventDefault(); e.stopPropagation(); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.textContent = show ? '🙈 লুকান' : '👁 দেখুন' };
+    inp.insertAdjacentElement('afterend', b);
+  });
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && (n.matches && n.matches('input[type=password]') ? addEye(n.parentNode) : addEye(n))))).observe(document.body, { childList: true, subtree: true });
+  addEye(document);
 })();
