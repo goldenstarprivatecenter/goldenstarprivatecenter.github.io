@@ -12,6 +12,25 @@
   const monthAdd = (m, k) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` };
   const hhmm = () => new Date().toTimeString().slice(0, 5);
   const toMin = t => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m };
+  /* শিফট হিসাব: শিফট "08:00-11:00" লাইন; দিনের punches [{i,o}] */
+  /* সাপ্তাহিক শিডিউল: প্রতি লাইন "[দিন,দিন] HH:MM-HH:MM"; দিন না লিখলে শুক্র ছাড়া প্রতিদিন। */
+  const DAYN = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
+  const parseLine = x => { const m = String(x).match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/); if (!m) return null; const a = toMin(m[1]), b = toMin(m[2]); if (a == null || b == null || b <= a) return null; const dt = String(x).slice(0, m.index).split(/[\s,،]+/).filter(Boolean); const days = new Set(); dt.forEach(k => { const i = DAYN.findIndex(n => k.length >= 2 && n.startsWith(k)); if (i >= 0) days.add(i) }); return { days: days.size ? days : null, a, b } };
+  window.parseShiftLine = parseLine;
+  const shiftsOf = s => (s.shifts || []).map(parseLine).filter(Boolean);
+  const shiftsFor = (s, d) => { const dow = d ? new Date(d + 'T00:00:00').getDay() : -1; return shiftsOf(s).filter(r => r.days ? r.days.has(dow) : dow !== 5).map(r => [r.a, r.b]) };
+  window.shiftsFor = shiftsFor;
+  const monthSched = (s, m) => { let tot = 0; const n = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(); for (let d = 1; d <= n; d++) tot += shiftsFor(s, m + '-' + String(d).padStart(2, '0')).reduce((x, r) => x + r[1] - r[0], 0); return tot };
+  const punchesOf = a => (a.punches && a.punches.length ? a.punches : (a.inTime && a.outTime ? [{ i: a.inTime, o: a.outTime }] : [])).map(p => [toMin(p.i), toMin(p.o)]).filter(p => p[0] != null && p[1] != null && p[1] > p[0]);
+  const GRACE = 5, isFri = d => !!d && new Date(d + 'T00:00:00').getDay() === 5;
+  window.isFri = isFri;
+  /* যে দিন শিডিউলে নেই (শুক্র বা ওই শিক্ষকের অফ-ডে) সেদিন কাজ করলে পুরো সময় ওভারটাইম। শিডিউলের দিনে প্রতি শিফটে ৫ মিনিট পর্যন্ত দেরি ছাড়; ৫ মিনিটের বেশি হলে পুরোটাই কর্তন */
+  window.shiftDay = (s, a) => { if (!shiftsOf(s).length || a.status !== 'P') return null; const sh = shiftsFor(s, a.date), pu = punchesOf(a); const sched = sh.reduce((x, r) => x + r[1] - r[0], 0);
+    if (!sh.length) return { sched: 0, deficit: 0, extra: pu.reduce((x, p) => x + p[1] - p[0], 0) };
+    if (!pu.length) return { sched, deficit: 0, extra: 0, none: true };
+    let cov = 0, def = 0; sh.forEach(r => { let c = 0; pu.forEach(p => c += Math.max(0, Math.min(r[1], p[1]) - Math.max(r[0], p[0]))); cov += c; const d = r[1] - r[0] - c; def += d > GRACE ? d : 0 });
+    const tot = pu.reduce((x, p) => x + p[1] - p[0], 0); return { sched, deficit: def, extra: Math.max(0, tot - cov) } };
+  const hhmm2 = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
   const hoursOf = (a, b) => { const x = toMin(a), y = toMin(b); return x == null || y == null || y < x ? '' : ((y - x) / 60).toFixed(1) };
 
   /* ---- লগইন তৈরি ---- */
@@ -122,11 +141,12 @@
     const ui0 = s.role === 'admin' ? 'admin' : s.role === 'manager' || s.role === 'accountant' ? 'manager' : 'staff';
     const uiOpts = S.role === 'admin' ? [['staff', 'স্টাফ'], ['manager', 'ম্যানেজার'], ['admin', 'এডমিন']] : [['staff', 'স্টাফ']];
     modal(s.id ? 'স্টাফ সম্পাদনা' : 'নতুন শিক্ষক / স্টাফ', `<div class="grid">${F('নাম *', 'name', s.name, 'text', 'required')}${F('পদবি', 'post', s.post)}${F('মোবাইল * (এটিই লগইন আইডি)', 'phone', s.phone, 'tel', 'required')}${F('নিয়োগের তারিখ', 'joinDate', s.joinDate, 'date')}${F('ঠিকানা', 'address', s.address)}
+     ${TA('সাপ্তাহিক শিডিউল (প্রতি লাইনে একটি; দিন না লিখলে শুক্র ছাড়া প্রতিদিন) যেমন: 08:00-11:00 অথবা শনি,সোম,বুধ 14:00-16:00', 'shifts', (s.shifts || []).join('\n'))}${F('বাড়তি সময়ের রেট (ঘণ্টা প্রতি টাকা, ফাঁকা = ৩২)', 'otRate', s.otRate ?? '', 'number')}
      ${SEL('সফটওয়্যারে ভূমিকা', 'uiRole', uiOpts, ui0)}${SEL('বেতনের ধরন', 'salaryType', Object.entries(SAL), s.salaryType || 'fixed')}${F('ফিক্সড বেতন (মাসিক টাকা)', 'fixedPay', s.fixedPay ?? (s.salaryType === 'perClass' ? '' : (s.rate ?? '')), 'number')}${F('রেট (প্রতি ক্লাস টাকা)', 'rate', s.salaryType === 'perClass' || s.salaryType === 'mixed' ? (s.rate ?? '') : '', 'number')}${SEL('অবস্থা', 'status', [['active', 'সক্রিয়'], ['inactive', 'নিষ্ক্রিয়']], s.status || 'active')}</div>${s.id ? '' : '<p class="mut">সেভ করলে এই মোবাইল নম্বর দিয়ে লগইন নিজে থেকেই তৈরি হবে।</p>'}`,
       async d => {
         const phone = d.phone.replace(/\D/g, ''); if (phone.length < 6) throw new Error('সঠিক মোবাইল নম্বর দিন');
         const role = acctRole(d.uiRole);
-        const data = { name: d.name.trim(), post: d.post, phone, joinDate: d.joinDate, address: d.address, role, salaryType: d.salaryType, fixedPay: num(d.fixedPay), rate: num(d.rate), status: d.status };
+        const data = { name: d.name.trim(), post: d.post, phone, joinDate: d.joinDate, address: d.address, role, salaryType: d.salaryType, fixedPay: num(d.fixedPay), rate: num(d.rate), shifts: String(d.shifts || '').split('\n').map(x => x.trim().replace(/\s+/g, ' ')).filter(x => window.parseShiftLine(x)), otRate: d.otRate === '' || d.otRate == null ? '' : num(d.otRate), status: d.status };
         const id = save('staff', s.id, data);
         if (!s.id) createLogin({ loginId: phone, name: data.name, role, staffId: id }).then(c => showCreds([c])).catch(e => toast('লগইন তৈরি হয়নি: ' + e.message, 1));
         else if (s.role !== role || s.status !== d.status || s.name !== data.name) col('users').where('staffId', '==', id).get().then(q => q.docs.forEach(x => x.ref.update({ role, name: data.name, active: d.status !== 'inactive' }))).catch(e => toast('রোল আপডেট হয়নি: ' + e.message, 1));
@@ -144,24 +164,26 @@
   };
 
   /* ---- স্টাফ হাজিরা (ইন/আউট) ---- */
+  const pairHtml = (p, k, hint) => `<div class="tcell prs" style="margin-bottom:4px"><small class="mut" style="min-width:42px">${hint ? esc(hint) : 'দফা ' + bn(k + 1)}</small><span class="pr"><input type="time" class="sin" value="${p.i || ''}"><button type="button" class="btn sm" data-act="nowT">এখন</button> <input type="time" class="sout" value="${p.o || ''}"><button type="button" class="btn sm" data-act="nowT">এখন</button></span></div>`;
   P.staffatt = () => {
     main().innerHTML = `<div class="tabs"><button class="tab on" data-tab="e">এন্ট্রি (ইন/আউট)</button><button class="tab" data-tab="r">মাসিক সারসংক্ষেপ</button></div><div id="tabc"></div>`;
     const entry = () => {
       $('#tabc').innerHTML = `<div class="bar"><input type="date" id="sd" value="${today()}"><button class="btn pri" id="sgo">লোড</button></div><div id="sl"></div>`;
       $('#sgo').onclick = async () => {
         const d = $('#sd').value; const ex = Object.fromEntries((await getAll('staffAtt', ['date', '==', d])).map(x => [x.staffId, x])); const st = S.staff.filter(s => s.status !== 'inactive');
-        $('#sl').innerHTML = TB('sat1', ['নাম', 'অবস্থা', 'ইন', 'আউট'], st.map(s => { const x = ex[s.id] || {}; return [`<span data-sid="${s.id}" style="white-space:normal;min-width:130px;display:inline-block"><b>${esc(s.name)}</b><br><small class="mut">${esc(s.post || '')}</small></span>`, `<select class="sst" style="width:120px;min-width:110px">${opt([['P', 'উপস্থিত'], ['A', 'অনুপস্থিত'], ['L', 'ছুটি']], x.status || 'P')}</select>`, `<div class="tcell"><input type="time" class="sin" value="${x.inTime || ''}"><button type="button" class="btn sm" data-act="nowT" data-k="sin">এখন</button></div>`, `<div class="tcell"><input type="time" class="sout" value="${x.outTime || ''}"><button type="button" class="btn sm" data-act="nowT" data-k="sout">এখন</button></div>`] })) + '<div class="acts"><button class="btn pri" id="ssv">সেভ করুন</button></div>';
-        $('#ssv').onclick = () => { saveMany('staffAtt', $$('#sat1 tbody tr').map(tr => ({ id: `${d}_${$('[data-sid]', tr).dataset.sid}`, data: { date: d, staffId: $('[data-sid]', tr).dataset.sid, status: $('.sst', tr).value, inTime: $('.sin', tr).value, outTime: $('.sout', tr).value } })), 'স্টাফ হাজিরা ' + d); toast('সেভ হয়েছে') };
+        $('#sl').innerHTML = TB('sat1', ['নাম', 'অবস্থা', 'আসা – যাওয়া (প্রতি দফা)'], st.map(s => { const x = ex[s.id] || {}; const sh = shiftsFor(s, d).map(r => hhmm2(r[0]) + '-' + hhmm2(r[1])), pu = (x.punches && x.punches.length ? x.punches : (x.inTime || x.outTime ? [{ i: x.inTime, o: x.outTime }] : [])); const n = Math.max(sh.length, pu.length, 1); return [`<span data-sid="${s.id}" style="white-space:normal;min-width:130px;display:inline-block"><b>${esc(s.name)}</b><br><small class="mut">${esc(s.post || '')}${sh.length ? '<br>শিফট: ' + sh.join(', ') : ''}</small></span>`, `<select class="sst" style="width:120px;min-width:110px">${opt([['P', 'উপস্থিত'], ['A', 'অনুপস্থিত'], ['L', 'ছুটি']], x.status || 'P')}</select>`, Array.from({ length: n }, (_, k) => pairHtml(pu[k] || {}, k, sh[k])).join('') + '<button type="button" class="btn sm" data-act="addPair">+ আরেক দফা</button>'] }))+ '<div class="acts"><button class="btn pri" id="ssv">সেভ করুন</button></div>';
+        $('#ssv').onclick = () => { saveMany('staffAtt', $$('#sat1 tbody tr').map(tr => ({ id: `${d}_${$('[data-sid]', tr).dataset.sid}`, data: { date: d, staffId: $('[data-sid]', tr).dataset.sid, status: $('.sst', tr).value, ...(() => { const pu = $$('.prs', tr).map(q => ({ i: $('.sin', q).value, o: $('.sout', q).value })).filter(p => p.i || p.o); return { punches: pu, inTime: pu.length ? pu[0].i : '', outTime: pu.length ? pu[pu.length - 1].o : '' } })() } })), 'স্টাফ হাজিরা ' + d); toast('সেভ হয়েছে') };
       };
     };
     const rep = () => {
       $('#tabc').innerHTML = `<div class="bar"><input type="month" id="sm" value="${monthNow()}"><button class="btn pri" id="srg">দেখুন</button></div><div id="so"></div>`;
-      $('#srg').onclick = async () => { const m = $('#sm').value; const r = await getRange('staffAtt', m + '-01', m + '-31'); const c = {}; r.forEach(x => { const o = c[x.staffId] = c[x.staffId] || { P: 0, A: 0, L: 0, h: 0 }; o[x.status]++; o.h += num(hoursOf(x.inTime, x.outTime)) });
+      $('#srg').onclick = async () => { const m = $('#sm').value; const r = await getRange('staffAtt', m + '-01', m + '-31'); const c = {}; r.forEach(x => { const o = c[x.staffId] = c[x.staffId] || { P: 0, A: 0, L: 0, h: 0 }; o[x.status]++; o.h += (x.punches && x.punches.length) ? x.punches.reduce((q, p) => q + num(hoursOf(p.i, p.o)), 0) : num(hoursOf(x.inTime, x.outTime)) });
         $('#so').innerHTML = TBAR('sat', 'স্টাফ হাজিরা - ' + monthName(m)) + TB('sat', ['নাম', 'উপস্থিত', 'অনুপস্থিত', 'ছুটি', 'মোট ঘণ্টা'], S.staff.map(s => { const x = c[s.id] || { P: 0, A: 0, L: 0, h: 0 }; return [esc(s.name), bn(x.P), bn(x.A), bn(x.L), bn(x.h.toFixed(1))] })) };
     };
     tabs(t => t === 'e' ? entry() : rep()); entry();
   };
-  A.nowT = (d, el) => { const i = $('.' + d.k, el.closest('tr')); i.value = hhmm(); if (d.k === 'sin') $('.sst', el.closest('tr')).value = 'P' };
+  A.nowT = (d, el) => { const i = $('input', el.closest('.tcell')); i.value = hhmm(); if (i.classList.contains('sin')) $('.sst', el.closest('tr')).value = 'P' };
+  A.addPair = (d, el) => { el.insertAdjacentHTML('beforebegin', pairHtml({}, el.dataset.n = (+el.dataset.n || 0) + 1)) };
 
   /* ---- ছুটির আবেদন ---- */
   const LS = { pending: '<span class="pill o">অপেক্ষমাণ</span>', approved: '<span class="pill g">অনুমোদিত</span>', rejected: '<span class="pill r">বাতিল</span>' };
@@ -206,22 +228,27 @@
     const cls = wr.filter(r => r.staffId === s.id).reduce((a, r) => a + num(r.classes), 0);
     const calc = baseSalary(s, cls);
     const carry = pv ? Math.max(0, num(pv.net) + num(pv.carry) - (sumBy(ppays)[s.id] || 0)) : 0;
-    const absN = PR.sa.filter(x => x.staffId === s.id && x.status === 'A').length, fixedPart = s.salaryType === 'perClass' ? 0 : (s.salaryType === 'mixed' ? num(s.fixedPay) : (s.fixedPay !== undefined && s.fixedPay !== '' ? num(s.fixedPay) : num(s.rate)));
-    const autoAbs = Math.round(fixedPart / 30 * absN);
-    return { v, cls, absN, autoAbs, abs: v.abs !== undefined ? num(v.abs) : autoAbs, base: v.base !== undefined ? num(v.base) : calc, carry, paid: sumBy(pays)[s.id] || 0, mine: pays.filter(p => p.staffId === s.id) };
+    const fixedPart = s.salaryType === 'perClass' ? 0 : (s.salaryType === 'mixed' ? num(s.fixedPay) : (s.fixedPay !== undefined && s.fixedPay !== '' ? num(s.fixedPay) : num(s.rate)));
+    const hasSh = shiftsOf(s).length > 0, mySa = PR.sa.filter(x => x.staffId === s.id);
+    const msch = hasSh ? monthSched(s, m) : 0, perMin = hasSh && msch ? fixedPart / msch : 0;
+    const absDays = mySa.filter(x => x.status === 'A' && (hasSh ? shiftsFor(s, x.date).length > 0 : !isFri(x.date)));
+    const absN = absDays.length, autoAbs = hasSh ? Math.round(absDays.reduce((q, x) => q + shiftsFor(s, x.date).reduce((y, r) => y + r[1] - r[0], 0), 0) * perMin) : Math.round(fixedPart / 30 * absN);
+    let lateMin = 0, extraMin = 0, autoLate = 0, autoOt = 0;
+    if (hasSh) { mySa.forEach(x => { const r = window.shiftDay(s, x); if (r) { lateMin += r.deficit; extraMin += r.extra } }); autoLate = Math.round(lateMin * perMin); autoOt = Math.round(extraMin / 60 * (s.otRate === '' || s.otRate == null ? 32 : num(s.otRate))) }
+    return { v, cls, absN, autoAbs, lateMin, extraMin, late: v.late !== undefined ? num(v.late) : autoLate, ot: v.ot !== undefined ? num(v.ot) : autoOt, abs: v.abs !== undefined ? num(v.abs) : autoAbs, base: v.base !== undefined ? num(v.base) : calc, carry, paid: sumBy(pays)[s.id] || 0, mine: pays.filter(p => p.staffId === s.id) };
   }
   function drawPay() {
-    const { m, sa } = PR; const absd = {}; sa.filter(x => x.status === 'A').forEach(x => absd[x.staffId] = (absd[x.staffId] || 0) + 1);
+    const { m, sa } = PR; const absd = {}; sa.filter(x => x.status === 'A' && !isFri(x.date)).forEach(x => absd[x.staffId] = (absd[x.staffId] || 0) + 1);
     const rows = S.staff.filter(s => s.status !== 'inactive').map(s => {
       const d = payData(s), inp = (k, val) => `<input type="number" class="pi" data-k="${k}" value="${num(val)}" style="width:90px">`;
-      return `<tr data-sid="${s.id}" data-carry="${d.carry}" data-paid="${d.paid}"><td>${esc(s.name)}<div class="mut" style="font-size:12px">${esc(s.post || '')}</div></td><td>${SAL[s.salaryType] || ''}${s.salaryType === 'perClass' || s.salaryType === 'mixed' ? ' (' + bn(d.cls) + ' ক্লাস)' : ''}${absd[s.id] ? `<div class="mut" style="font-size:12px">ছুটি ছাড়া অনুপস্থিত ${bn(absd[s.id])} দিন</div>` : ''}</td><td>${inp('base', d.base)}</td><td>${inp('ot', d.v.ot)}</td><td>${inp('bonus', d.v.bonus)}</td><td>${inp('abs', d.abs)}${d.absN ? `<div class="mut" style="font-size:11px">স্বয়ংক্রিয়: ${bn(d.absN)} দিন × দৈনিক হার। না কাটতে চাইলে ০ দিন</div>` : ''}</td><td>${inp('adv', d.v.adv)}</td><td>${inp('ded', d.v.ded)}</td><td>${d.carry ? money(d.carry) : '—'}</td><td class="pay"><b></b></td><td>${money(d.paid)}</td><td class="rem"><b></b></td><td class="np"><button class="btn sm" data-act="paySave">সেভ</button> <button class="btn sm" data-act="payAdd">💵 পেমেন্ট</button> <button class="btn sm" data-act="slip">স্লিপ</button></td></tr>`;
+      return `<tr data-sid="${s.id}" data-carry="${d.carry}" data-paid="${d.paid}"><td>${esc(s.name)}<div class="mut" style="font-size:12px">${esc(s.post || '')}</div></td><td>${SAL[s.salaryType] || ''}${s.salaryType === 'perClass' || s.salaryType === 'mixed' ? ' (' + bn(d.cls) + ' ক্লাস)' : ''}${absd[s.id] ? `<div class="mut" style="font-size:12px">ছুটি ছাড়া অনুপস্থিত ${bn(absd[s.id])} দিন</div>` : ''}</td><td>${inp('base', d.base)}</td><td>${inp('ot', d.ot)}${d.extraMin ? `<div class="mut" style="font-size:11px">বাড়তি ${bn(d.extraMin)} মিনিট</div>` : ''}</td><td>${inp('bonus', d.v.bonus)}</td><td>${inp('late', d.late)}${d.lateMin ? `<div class="mut" style="font-size:11px">দেরি/আগে গেছেন ${bn(d.lateMin)} মিনিট (স্বয়ংক্রিয়)</div>` : ''}</td><td>${inp('abs', d.abs)}${d.absN ? `<div class="mut" style="font-size:11px">স্বয়ংক্রিয়: ${bn(d.absN)} দিন × দৈনিক হার। না কাটতে চাইলে ০ দিন</div>` : ''}</td><td>${inp('adv', d.v.adv)}</td><td>${inp('ded', d.v.ded)}</td><td>${d.carry ? money(d.carry) : '—'}</td><td class="pay"><b></b></td><td>${money(d.paid)}</td><td class="rem"><b></b></td><td class="np"><button class="btn sm" data-act="paySave">সেভ</button> <button class="btn sm" data-act="payAdd">💵 পেমেন্ট</button> <button class="btn sm" data-act="slip">স্লিপ</button></td></tr>`;
     }).join('');
-    $('#pout').innerHTML = TBAR('pt', 'বেতন শিট - ' + monthName(m)) + `<p class="mut">"সেভ" চেপে হিসাব রাখুন, তারপর "পেমেন্ট" দিয়ে এক বা একাধিক কিস্তিতে টাকা দিন। যা বাকি থাকবে তা পরের মাসের শিটে নিজে থেকে যোগ হবে। ছুটি ছাড়া অনুপস্থিত থাকলে ফিক্সড বেতনের (÷৩০) হিসাবে কর্তন নিজে থেকে বসে; পরে মাফ করতে চাইলে ওই ঘরে ০ লিখে "সেভ" দিন।</p><div class="tw"><table id="pt"><thead><tr><th>নাম</th><th>ধরন</th><th>মূল বেতন</th><th>ওভারটাইম</th><th>বোনাস</th><th>অনুপস্থিতি কর্তন</th><th>অগ্রিম কর্তন</th><th>অন্য কর্তন</th><th>আগের বাকি</th><th>মোট প্রদেয়</th><th>প্রদত্ত</th><th>বাকি</th><th class="np"></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="9">মোট</td><td id="pt1"></td><td id="pt2"></td><td id="pt3"></td><td class="np"></td></tr></tfoot></table></div>`;
-    const calc = tr => { const g = k => num($(`[data-k=${k}]`, tr).value); const net = g('base') + g('ot') + g('bonus') - g('abs') - g('adv') - g('ded'), pay = net + num(tr.dataset.carry), rem = pay - num(tr.dataset.paid); $('.pay b', tr).textContent = money(pay); $('.rem b', tr).textContent = money(rem); return [pay, num(tr.dataset.paid), rem] };
+    $('#pout').innerHTML = TBAR('pt', 'বেতন শিট - ' + monthName(m)) + `<p class="mut">"সেভ" চেপে হিসাব রাখুন, তারপর "পেমেন্ট" দিয়ে এক বা একাধিক কিস্তিতে টাকা দিন। যা বাকি থাকবে তা পরের মাসের শিটে নিজে থেকে যোগ হবে। ছুটি ছাড়া অনুপস্থিত থাকলে ফিক্সড বেতনের (÷৩০) হিসাবে কর্তন নিজে থেকে বসে; পরে মাফ করতে চাইলে ওই ঘরে ০ লিখে "সেভ" দিন।</p><div class="tw"><table id="pt"><thead><tr><th>নাম</th><th>ধরন</th><th>মূল বেতন</th><th>ওভারটাইম</th><th>বোনাস</th><th>দেরি/আগে যাওয়ার কর্তন</th><th>অনুপস্থিতি কর্তন</th><th>অগ্রিম কর্তন</th><th>অন্য কর্তন</th><th>আগের বাকি</th><th>মোট প্রদেয়</th><th>প্রদত্ত</th><th>বাকি</th><th class="np"></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="10">মোট</td><td id="pt1"></td><td id="pt2"></td><td id="pt3"></td><td class="np"></td></tr></tfoot></table></div>`;
+    const calc = tr => { const g = k => num($(`[data-k=${k}]`, tr).value); const net = g('base') + g('ot') + g('bonus') - g('late') - g('abs') - g('adv') - g('ded'), pay = net + num(tr.dataset.carry), rem = pay - num(tr.dataset.paid); $('.pay b', tr).textContent = money(pay); $('.rem b', tr).textContent = money(rem); return [pay, num(tr.dataset.paid), rem] };
     const all = () => { let a = 0, b = 0, c = 0; $$('#pt tbody tr').forEach(tr => { const [x, y, z] = calc(tr); a += x; b += y; c += z }); $('#pt1').textContent = money(a); $('#pt2').textContent = money(b); $('#pt3').textContent = money(c) };
     $('#pt').oninput = all; all();
   }
-  const payVals = tr => { const g = k => num($(`[data-k=${k}]`, tr).value); const r = { month: PR.m, staffId: tr.dataset.sid, base: g('base'), ot: g('ot'), bonus: g('bonus'), abs: g('abs'), adv: g('adv'), ded: g('ded'), carry: num(tr.dataset.carry) }; r.net = r.base + r.ot + r.bonus - r.abs - r.adv - r.ded; return r };
+  const payVals = tr => { const g = k => num($(`[data-k=${k}]`, tr).value); const r = { month: PR.m, staffId: tr.dataset.sid, base: g('base'), ot: g('ot'), bonus: g('bonus'), late: g('late'), abs: g('abs'), adv: g('adv'), ded: g('ded'), carry: num(tr.dataset.carry) }; r.net = r.base + r.ot + r.bonus - r.late - r.abs - r.adv - r.ded; return r };
   A.paySave = (d, el) => { const r = payVals(el.closest('tr')); save('payroll', `${r.month}_${r.staffId}`, r); const i = PR.saved.findIndex(x => x.staffId === r.staffId); if (i >= 0) PR.saved[i] = { ...PR.saved[i], ...r }; else PR.saved.push(r); toast('বেতন সেভ হয়েছে') };
   A.payAdd = (d, el) => {
     const tr = el.closest('tr'), r = payVals(tr), sid = r.staffId, due = r.net + r.carry - num(tr.dataset.paid); A.paySave(d, el);
@@ -231,7 +258,7 @@
   };
   A.slip = (d, el) => {
     const tr = el.closest('tr'), r = payVals(tr), s = byId(S.staff, r.staffId), mine = PR.pays.filter(p => p.staffId === r.staffId).sort((a, b) => a.date.localeCompare(b.date)), paid = mine.reduce((a, p) => a + num(p.amount), 0);
-    printHtml(centerHead('বেতন পে-স্লিপ - ' + monthName(r.month)) + `<div class="slip"><p>নাম: <b>${esc(s.name)}</b> · পদবি: ${esc(s.post || '')} · বিষয়: ${esc(s.subject || '')}</p><table style="width:100%"><tr><td>মূল বেতন</td><td>${money(r.base)}</td></tr><tr><td>ওভারটাইম</td><td>${money(r.ot)}</td></tr><tr><td>বোনাস</td><td>${money(r.bonus)}</td></tr><tr><td>ছুটি ছাড়া অনুপস্থিতির কর্তন</td><td>− ${money(r.abs)}</td></tr><tr><td>অগ্রিম কর্তন</td><td>− ${money(r.adv)}</td></tr><tr><td>অন্যান্য কর্তন</td><td>− ${money(r.ded)}</td></tr><tr><td>এ মাসের নিট</td><td>${money(r.net)}</td></tr><tr><td>আগের মাসের বাকি</td><td>+ ${money(r.carry)}</td></tr><tr><th>মোট প্রদেয়</th><th>${money(r.net + r.carry)}</th></tr>${mine.map(p => `<tr><td>পরিশোধ (${fmtDate(p.date)}) ${esc(p.note || '')}</td><td>− ${money(p.amount)}</td></tr>`).join('')}<tr><th>বাকি</th><th>${money(r.net + r.carry - paid)}</th></tr></table>${sigBlock('গ্রহীতার স্বাক্ষর', 'অনুমোদনকারী')}</div>`);
+    printHtml(centerHead('বেতন পে-স্লিপ - ' + monthName(r.month)) + `<div class="slip"><p>নাম: <b>${esc(s.name)}</b> · পদবি: ${esc(s.post || '')} · বিষয়: ${esc(s.subject || '')}</p><table style="width:100%"><tr><td>মূল বেতন</td><td>${money(r.base)}</td></tr><tr><td>ওভারটাইম</td><td>${money(r.ot)}</td></tr><tr><td>বোনাস</td><td>${money(r.bonus)}</td></tr><tr><td>দেরি/আগে যাওয়ার কর্তন</td><td>− ${money(r.late)}</td></tr><tr><td>ছুটি ছাড়া অনুপস্থিতির কর্তন</td><td>− ${money(r.abs)}</td></tr><tr><td>অগ্রিম কর্তন</td><td>− ${money(r.adv)}</td></tr><tr><td>অন্যান্য কর্তন</td><td>− ${money(r.ded)}</td></tr><tr><td>এ মাসের নিট</td><td>${money(r.net)}</td></tr><tr><td>আগের মাসের বাকি</td><td>+ ${money(r.carry)}</td></tr><tr><th>মোট প্রদেয়</th><th>${money(r.net + r.carry)}</th></tr>${mine.map(p => `<tr><td>পরিশোধ (${fmtDate(p.date)}) ${esc(p.note || '')}</td><td>− ${money(p.amount)}</td></tr>`).join('')}<tr><th>বাকি</th><th>${money(r.net + r.carry - paid)}</th></tr></table>${sigBlock('গ্রহীতার স্বাক্ষর', 'অনুমোদনকারী')}</div>`);
   };
 
   window.t12 = window.t12 || (t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return bn(((h + 11) % 12) + 1) + ':' + bn(String(m).padStart(2, '0')) + (h >= 12 ? ' PM' : ' AM') });
