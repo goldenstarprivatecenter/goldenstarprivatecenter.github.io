@@ -234,6 +234,9 @@ function nextStdId() {
   const nums = S.students.map(s => +String(s.stdId || '').slice(2)).filter(n => n > 0);
   return yy + String(Math.max(0, ...nums) + 1).padStart(4, '0');
 }
+const GRADES = [3, 4, 5, 6, 7, 8, 9, 10], ORDN = { 3: '৩য়', 4: '৪র্থ', 5: '৫ম', 6: '৬ষ্ঠ', 7: '৭ম', 8: '৮ম', 9: '৯ম', 10: '১০ম' };
+/* রোল: শ্রেণি×১০০ + ক্রম (৩য়→৩০১, ১০ম→১০০১); ওই শ্রেণির সর্বশেষ রোলের পরেরটি */
+const nextRoll = g => { g = num(g); if (!g) return ''; const lo = g * 100; return lo + 1 + Math.max(0, ...S.students.map(x => num(x.roll)).filter(r => r > lo && r < lo + 100).map(r => r - lo)) };
 function studentForm(s = {}) {
   const isNew = !s.id;
   const body = `<div class="grid">
@@ -241,7 +244,7 @@ function studentForm(s = {}) {
    ${F('অভিভাবকের নাম', 'guardianName', s.guardianName)}
    ${F('অভিভাবকের মোবাইল *', 'guardianPhone', s.guardianPhone, 'tel', 'required')}
    ${F('শিক্ষার্থীর মোবাইল', 'phone', s.phone, 'tel')}
-   ${F('শ্রেণি', 'grade', s.grade)}
+   ${SEL('শ্রেণি', 'grade', GRADES.map(g => [String(g), ORDN[g] + ' শ্রেণি']).concat(s.grade && !GRADES.map(String).includes(String(s.grade)) ? [[s.grade, s.grade]] : []), s.grade ? String(s.grade) : '', '— বাছাই —')}
    ${F('বিদ্যালয়/কলেজ', 'school', s.school)}
    ${SEL('ব্যাচ *', 'batchId', S.batches.filter(b => b.status !== 'inactive').map(b => [b.id, b.name]), s.batchId, '— বাছাই —', 'required')}
    ${F('রোল', 'roll', s.roll, 'number')}
@@ -266,6 +269,8 @@ function studentForm(s = {}) {
     } else save('students', s.id, data);
   }, { wide: true });
   $('#ph', m).onchange = async e => { if (!e.target.files[0]) return; const u = await shrinkImage(e.target.files[0], 240, 300); $('[name=photo]', m).value = u; const v = $('#phv', m); v.src = u; v.style.display = '' };
+  const gsel = $('[name=grade]', m), rl = $('[name=roll]', m);
+  gsel.onchange = () => { if (isNew || !rl.value) rl.value = nextRoll(gsel.value) };
   const bsel = $('[name=batchId]', m);
   bsel.onchange = () => {
     const b = byId(S.batches, bsel.value); if (!b) return;
@@ -362,10 +367,10 @@ A.newBatch = () => batchForm(); A.editBatch = d => batchForm(byId(S.batches, d.i
 A.delBatch = d => { remove('batches', d.id, 'ব্যাচ মুছবেন? (শিক্ষার্থীরা থেকে যাবে, শুধু ব্যাচ মুছবে)') };
 function routineForm(b) {
   const r = b.routine || {}, days = r.days || {};
-  modal('ক্লাস রুটিন: ' + esc(b.name), `<div class="grid">${F('কার্যকর হওয়ার তারিখ', 'from', r.from || today(), 'date')}${F('ক্লাসের সময় (লেখা)', 'time', r.time || 'সকাল ১০:৪০টা - ০১:০০টা পর্যন্ত')}</div>
+  modal('ক্লাস রুটিন: ' + esc(b.name), `<div class="grid">${F('কার্যকর হওয়ার তারিখ', 'from', r.from || today(), 'date')}${F('ক্লাসের সময় (লেখা)', 'time', r.time || 'সকাল ১০:৪০টা - ০১:০০টা পর্যন্ত')}</div>${TA('রুটিনের নিচের নির্দেশনা (ঐচ্ছিক)', 'note', r.note)}
    <p class="mut">প্রতিদিনের ঘরে প্রতি লাইনে একটি করে বিষয় লিখুন (যেমন: গণিত, বাংলা, পরীক্ষা, ক্লাস:- ইংরেজি গ্রামার)। সাপ্তাহিক ছুটির দিনে "ছুটি" টিক দিন।</p>
    ${DAYS_FULL.map((dn, i) => { const x = days[dn] || { off: dn === 'শুক্রবার', cells: [] }; return `<div class="panel" style="padding:8px;margin-bottom:8px"><div class="bar" style="margin-bottom:4px"><b style="min-width:90px">${dn}</b><label><input type="checkbox" name="off${i}" ${x.off ? 'checked' : ''}> ছুটি</label></div><textarea name="cells${i}" rows="2" placeholder="প্রতি লাইনে একটি বিষয়">${esc((x.cells || []).join('\n'))}</textarea></div>` }).join('')}`,
-    async d => { const nd = {}; DAYS_FULL.forEach((dn, i) => nd[dn] = { off: !!d['off' + i], cells: String(d['cells' + i] || '').split('\n').map(x => x.trim()).filter(Boolean) }); save('batches', b.id, { routine: { from: d.from, time: d.time, days: nd } }); toast('রুটিন সেভ হয়েছে') }, { wide: true });
+    async d => { const nd = {}; DAYS_FULL.forEach((dn, i) => nd[dn] = { off: !!d['off' + i], cells: String(d['cells' + i] || '').split('\n').map(x => x.trim()).filter(Boolean) }); save('batches', b.id, { routine: { from: d.from, time: d.time, note: d.note, days: nd } }); toast('রুটিন সেভ হয়েছে') }, { wide: true });
 }
 A.editRoutine = d => routineForm(byId(S.batches, d.id));
 const gcd = (a, b) => b ? gcd(b, a % b) : a;
@@ -377,7 +382,7 @@ function routineHtml(b, compact) {
   const T = 1 + N, ls = Math.max(1, Math.ceil(T / 2)), rs = Math.max(1, T - ls);
   const head = compact ? '' : `<div class="ph">${st.logo ? `<img src="${st.logo}" style="height:60px;float:left">` : ''}<b style="font-size:26px">${esc(st.name || '')}</b><div>${esc(st.address || '')}</div><div style="font-weight:600">${st.director ? 'পরিচালকঃ ' + esc(st.director) : ''}${st.phone ? ' , ' + st.phone : ''}</div></div>`;
   const rows = DAYS_FULL.map(dn => { const x = days[dn] || {}; if (x.off) return `<tr><td>${dn}</td><td colspan="${N}">ছুটি</td></tr>`; const c = (x.cells || []); if (!c.length) return `<tr><td>${dn}</td><td colspan="${N}"></td></tr>`; return `<tr><td>${dn}</td>${c.map(t => `<td colspan="${N / c.length}">${esc(t)}</td>`).join('')}</tr>` }).join('');
-  return `${head}<table class="rt"><tr><td colspan="${ls}" style="font-size:16px">এই রুটিন ${fmtDate(r.from)} ইং<br>হতে কার্যকর হবে।</td><td colspan="${rs}" style="font-size:16px"><b>ক্লাস রুটিন</b><br>শ্রেণিঃ- ${esc(b.name)}</td></tr><tr><td>দিন/সময়</td><td colspan="${N}"><b>${esc(r.time || '')}</b></td></tr>${rows}</table>`;
+  return `${head}<table class="rt"><tr><td colspan="${ls}" style="font-size:16px">এই রুটিন ${fmtDate(r.from)} ইং<br>হতে কার্যকর হবে।</td><td colspan="${rs}" style="font-size:16px"><b>ক্লাস রুটিন</b><br>শ্রেণিঃ- ${esc(b.name)}</td></tr><tr><td>দিন/সময়</td><td colspan="${N}"><b>${esc(r.time || '')}</b></td></tr>${rows}</table>${r.note ? `<div class="rnote" style="margin-top:4px;font-size:${compact ? 12 : 14}px;white-space:pre-line">${esc(r.note)}</div>` : ''}`;
 }
 A.printRoutine = (d, el) => {
   const id = $('#rbs').value, one = d && d.one; const l = id === 'all' ? S.batches.filter(b => b.status !== 'inactive' && (b.routine || {}).days) : [byId(S.batches, id)].filter(Boolean); if (!l.length) return toast('রুটিন নেই', 1);
