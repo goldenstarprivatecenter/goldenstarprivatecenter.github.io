@@ -66,9 +66,12 @@ function exportCsv(id, name) {
 function download(name, text, type = 'application/json') {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
-function printHtml(html) {
+function printHtml(html, name) {
   const pa = $('#printArea'); pa.innerHTML = html;
-  const done = () => { pa.innerHTML = ''; window.removeEventListener('afterprint', done) };
+  /* PDF ফাইলের নাম = পাতা/তালিকার নাম + তারিখ */
+  const oldT = document.title, pg = (typeof MENU !== 'undefined' && MENU.find(m => m[0] === S.page)) || [];
+  const nm = String(name || pg[2] || '').replace(/[\\/:*?"<>|]/g, ' ').trim(); if (nm) document.title = nm + '_' + today();
+  const done = () => { pa.innerHTML = ''; document.title = oldT; window.removeEventListener('afterprint', done) };
   window.addEventListener('afterprint', done);
   setTimeout(() => window.print(), 150);
 }
@@ -79,7 +82,7 @@ function centerHead(sub) {
 const sigBlock = (l1 = 'গ্রহীতার স্বাক্ষর', l2 = 'অধ্যক্ষ / পরিচালক') => `<div class="sig"><div>${l1}</div><div>${S.settings.sign ? `<img src="${S.settings.sign}">` : ''}${l2}${S.settings.director ? '<br>' + esc(S.settings.director) : ''}</div></div>`;
 function printTable(id, name) {
   const t = cleanTable(id);
-  printHtml(centerHead(esc(name)) + t.outerHTML + `<div style="font-size:11px;margin-top:8px">প্রিন্টের তারিখ: ${fmtDate(today())}</div>`);
+  printHtml(centerHead(esc(name)) + t.outerHTML + `<div style="font-size:11px;margin-top:8px">প্রিন্টের তারিখ: ${fmtDate(today())}</div>`, name);
 }
 function shrinkImage(file, w, h, q = .75) {
   return new Promise((res, rej) => {

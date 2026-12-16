@@ -111,7 +111,7 @@ service cloud.firestore {
 
     match /leaves/{id} {
       allow read: if adm() || (ok() && resource.data.staffId == prof().staffId);
-      allow create: if ok() && prof().role != 'student' && prof().staffId != '' && request.resource.data.staffId == prof().staffId && request.resource.data.status == 'pending';
+      allow create: if adm() || (ok() && prof().role != 'student' && prof().staffId != '' && request.resource.data.staffId == prof().staffId && request.resource.data.status == 'pending');
       allow update, delete: if adm();
     }
 
