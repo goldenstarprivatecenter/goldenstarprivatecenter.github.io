@@ -207,7 +207,7 @@
   };
   async function runWipe(delBatches, delStaff) {
     toast('মুছে ফেলা হচ্ছে… অপেক্ষা করুন'); let n = 0;
-    const wipeCol = async c => { n += await delQuery(col(c)) };
+    const failed = []; const wipeCol = async c => { try { n += await delQuery(col(c)) } catch (e) { failed.push(c) } };
     try {
       const cols = ['students', 'sp', 'attendance', 'ledger', 'expenses', 'incomes', 'holidays', 'payroll', 'salaryPayments', 'workRecords', 'staffAtt', 'leaves', 'exams', 'marks', 'results', 'notices', 'smsLog', 'cashbook'];
       if (delBatches) cols.push('batches');
@@ -224,12 +224,13 @@
         const st = await getAll('staff'); for (const s of st) { if (s.role === 'admin' || s.role === 'manager') continue; await col('staff').doc(s.id).delete(); n++ }
       }
       audit('সব ডেটা মুছে নতুন শুরু', 'system', '', n + 'টি রেকর্ড');
+      if (failed.length) { toast('মুছতে পারেনি: ' + failed.join(', ') + ' — firestore.rules Publish করা আছে কি দেখুন। বাকি সব মুছে গেছে (' + bn(n) + 'টি)', 1); return }
       toast(bn(n) + 'টি রেকর্ড মুছে গেছে। নতুন করে শুরু করুন'); setTimeout(() => location.reload(), 1500);
     } catch (e) { toast('মুছতে সমস্যা: ' + e.message, 1) }
   }
 
   const demoPanel = () => `<div class="panel"><h3>🧪 ডেমো ডেটা (টেস্টের জন্য) <span class="pill g">সংস্করণ ${window.APP_VER}</span></h3><p class="mut">৩০ জন ডেমো শিক্ষার্থী (আইডি DEMO01 – DEMO30), ৩টি ব্যাচ (রুটিনসহ), স্টাফ, হাজিরা, ফি/বকেয়া, খরচ, ৭ বিষয়ের মডেল টেস্ট ও ফলাফল, বেতন কিস্তি, ছুটির আবেদন এবং ৪টি ডেমো লগইন তৈরি হবে: সিনিয়র শিক্ষক <b>01000000001</b>, শিক্ষক <b>01000000002</b>, রিসিপশন <b>01000000004</b>, ম্যানেজার <b>demomanager</b>, শিক্ষার্থী <b>demo01</b> (পাসওয়ার্ড তৈরির সময় একবার দেখাবে)। ডেমো অভিভাবকদের নম্বর সবই অকার্যকর, তাই টেস্টে কোনো আসল মানুষের কাছে SMS যাবে না। টেস্ট শেষে নিচের বাটনে সব মুছে ফেলুন।</p><button class="btn pri" data-act="seedDemo">ডেমো ডেটা তৈরি করুন</button> <button class="btn red" data-act="clearDemo">ডেমো ডেটা মুছুন</button></div>`;
-  const _set = P.settings; P.settings = async () => { await _set(); main().insertAdjacentHTML('afterbegin', `<div class="panel"><b>সফটওয়্যার সংস্করণ:</b> ${window.APP_VER}</div>`); main().insertAdjacentHTML('beforeend', demoPanel() + (S.role === 'admin' ? '<div class="panel" style="border-color:#f3b4ae"><h3>🗑 নতুন করে শুরু</h3><p class="mut">টেস্ট শেষে সব এন্ট্রি মুছে আসল ডেটা দিয়ে শুরু করতে।</p><button class="btn" style="color:#b42318" data-act="wipeAll">সব ডেটা মুছে নতুন শুরু</button></div>' : '')) };
+  const _set = P.settings; P.settings = async () => { await _set(); main().insertAdjacentHTML('afterbegin', `<div class="panel"><b>সফটওয়্যার সংস্করণ:</b> ${window.APP_VER}</div>`); main().insertAdjacentHTML('beforeend', (S.role === 'admin' ? '<div class="panel" style="border-color:#f3b4ae"><h3>🗑 নতুন করে শুরু</h3><p class="mut">টেস্ট শেষে সব এন্ট্রি মুছে আসল ডেটা দিয়ে শুরু করতে।</p><button class="btn" style="color:#b42318" data-act="wipeAll">সব ডেটা মুছে নতুন শুরু</button></div>' : '')) };
   /* অফলাইনে ভর্তি হওয়া শিক্ষার্থীদের লগইন, ইন্টারনেট থাকলে এডমিন/ম্যানেজার ড্যাশবোর্ড খুললেই নিজে থেকে তৈরি হয় (পাসওয়ার্ড = অভিভাবকের মোবাইল) */
   async function autoFillLogins() {
     if (!has('admin') || window.__autoLg || !navigator.onLine || !window.__createLogin) return; window.__autoLg = 1;
