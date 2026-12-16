@@ -81,6 +81,15 @@ service cloud.firestore {
       allow read, write: if isR(['admin', 'manager', 'accountant']);
     }
 
+    match /incomes/{id} {
+      allow read, write: if isR(['admin', 'manager', 'accountant']);
+    }
+
+    match /holidays/{id} {
+      allow read: if ok();
+      allow write: if isR(['admin', 'manager']);
+    }
+
     match /payroll/{id} {
       allow read, write: if isR(['admin', 'manager', 'accountant']);
     }

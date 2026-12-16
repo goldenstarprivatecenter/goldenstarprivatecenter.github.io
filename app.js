@@ -194,10 +194,12 @@ const MENU = [
   ['fees', '💰', 'ফি কালেকশন', ['admin', 'accountant', 'operator']],
   ['dues', '📋', 'বকেয়া ও রিমাইন্ডার', ['admin', 'accountant', 'operator']],
   ['expenses', '🧾', 'আয়-ব্যয় ও ভাউচার', ['admin', 'accountant']],
+  ['incomes', '➕', 'অন্যান্য আয়', ['admin', 'accountant']],
   ['finreport', '📊', 'আর্থিক রিপোর্ট', ['admin', 'accountant']],
   ['staff', '👨‍🏫', 'শিক্ষক / স্টাফ', ['admin']],
   ['payroll', '💵', 'বেতন / পে-রোল', ['admin', 'accountant']],
   ['staffatt', '🕘', 'স্টাফ হাজিরা ও ছুটি', ['admin']],
+  ['holidays', '🏖', 'কোচিং ছুটি', ['admin']],
   ['exams', '📝', 'পরীক্ষা', ['admin', 'operator', 'teacher']],
   ['marks', '✍️', 'নম্বর এন্ট্রি', ['admin', 'teacher']],
   ['results', '🏆', 'রেজাল্ট', ['admin', 'operator', 'teacher']],
@@ -389,7 +391,7 @@ A.printRoutine = (d, el) => {
   const id = $('#rbs').value, one = d && d.one; const l = id === 'all' ? S.batches.filter(b => b.status !== 'inactive' && (b.routine || {}).days) : [byId(S.batches, id)].filter(Boolean); if (!l.length) return toast('রুটিন নেই', 1);
   if (one) return printHtml(`<style>@page{size:A4 landscape;margin:8mm}</style>` + l.map(b => `<div class="pb">${routineHtml(b)}</div>`).join(''));
   /* একই ব্যাচের রুটিন একটি A4 পাতায় ৪ কপি (২×২) */
-  const css = `<style>@page{size:A4 landscape;margin:6mm}.r4{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3mm;height:196mm}.r4>div{border:1px dashed #888;padding:2mm;overflow:hidden;box-sizing:border-box}.r4 .ph{text-align:center;line-height:1.25;margin-bottom:1mm}.r4 .ph img{height:11mm!important}.r4 .ph b{font-size:15px!important}.r4 .ph div{font-size:9px!important}.r4 table{width:100%;border-collapse:collapse}.r4 td,.r4 th{font-size:9.5px!important;padding:1px 2px!important;border:1px solid #000;text-align:center;line-height:1.25}</style>`;
+  const css = `<style>@page{size:A4 landscape;margin:6mm}.r4{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3mm;height:196mm}.r4>div{border:1px dashed #888;padding:2.5mm 3mm;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column}.r4 .ph{text-align:center;line-height:1.3;margin-bottom:1.5mm}.r4 .ph img{height:13mm!important}.r4 .ph b{font-size:18px!important}.r4 .ph div{font-size:10.5px!important}.r4 table{width:100%;border-collapse:collapse;flex:1}.r4 td,.r4 th{font-size:14px!important;padding:2.5px 3px!important;border:1px solid #000;text-align:center;line-height:1.3}.r4 .rnote{font-size:13.5px!important;line-height:1.45;margin-top:2mm!important}</style>`;
   printHtml(css + l.map(b => { const h = routineHtml(b); return `<div class="pb"><div class="r4">${[1, 2, 3, 4].map(() => `<div>${h}</div>`).join('')}</div></div>` }).join(''));
 };
 A.routineNotice = () => {
@@ -429,7 +431,7 @@ function attEntry() {
     const groups = S.batches.filter(b => b.id === bsel).map(b => ({ b, studs: activeStudents().filter(s => s.batchId === b.id).sort(byRoll) })).filter(g => g.studs.length)
       .map(g => ({ ...g, off: isOffDay(g.b, d), had: g.studs.some(s => prev[s.id]) }));
     AT = { d, prev, groups };
-    $('#alist').innerHTML = `<div class="mut" style="margin-bottom:8px">${dayOfDate(d)}, ${fmtDate(d)} · <span id="acnt"></span></div>` + groups.map(g => {
+    $('#alist').innerHTML = (isHol(d) ? `<div class="panel" style="border-color:#e0b252">🏖 এই দিন কোচিং ছুটি${holReason(d) ? ' — ' + esc(holReason(d)) : ''}</div>` : '') + `<div class="mut" style="margin-bottom:8px">${dayOfDate(d)}, ${fmtDate(d)} · <span id="acnt"></span></div>` + groups.map(g => {
       const hide = g.off && !g.had;
       return `<div class="panel" style="padding:0;overflow:hidden"><div class="arow" style="background:#eef4f1;font-weight:600"><span>${esc(g.b.name)} <span class="mut">(${bn(g.studs.length)} জন)</span>${g.off ? ' <span class="pill o">আজ সাপ্তাহিক ছুটি</span>' : ''}</span>
        <span>${hide ? `<button class="btn sm" data-act="attOpen" data-b="${g.b.id}">তবুও হাজিরা নিন</button>` : `<button class="btn sm" data-act="attAll" data-b="${g.b.id}" data-v="P">সবাই উপস্থিত</button> <button class="btn sm" data-act="attAll" data-b="${g.b.id}" data-v="A">সবাই অনুপস্থিত</button>`}</span></div>

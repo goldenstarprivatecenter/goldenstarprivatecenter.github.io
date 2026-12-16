@@ -3,7 +3,8 @@
 /* ================= dashboard ================= */
 P.dashboard = async () => {
   const t = today(), m = monthNow(), fn = has('admin', 'accountant', 'operator');
-  const sf = has('admin', 'accountant'); const [att, exams, notices, led, satt] = await Promise.all([getAll('attendance', ['date', '==', t]), getAll('exams'), getAll('notices'), fn ? getAll('ledger') : [], sf ? getAll('staffAtt', ['date', '==', t]) : []]);
+  const sf = has('admin', 'accountant'); const [att, exams, notices, led, satt, exT, spT, inT] = await Promise.all([getAll('attendance', ['date', '==', t]), getAll('exams'), getAll('notices'), fn ? getAll('ledger') : [], sf ? getAll('staffAtt', ['date', '==', t]) : [], sf ? getAll('expenses', ['date', '==', t]) : [], sf ? getAll('salaryPayments', ['date', '==', t]) : [], sf ? getAll('incomes', ['date', '==', t]) : []]);
+  const todayExp = exT.reduce((a, r) => a + num(r.amount), 0) + spT.reduce((a, r) => a + num(r.amount), 0), todayOth = inT.filter(r => !r.loan).reduce((a, r) => a + num(r.amount), 0), hol = isHol(t);
   const pres = att.filter(a => a.status === 'P').length, abs = att.filter(a => a.status === 'A').length, lev = att.filter(a => a.status === 'L').length;
   const sP = satt.filter(a => a.status === 'P').length, sA = satt.filter(a => a.status === 'A').length, sL = satt.filter(a => a.status === 'L').length, nStaff = S.staff.filter(x => x.status !== 'inactive').length;
   const pays = led.filter(r => r.type === 'payment');
@@ -13,14 +14,15 @@ P.dashboard = async () => {
   const fm = finMap(led); const due = Object.entries(fm).filter(([id]) => act.has(id)).reduce((a, [, f]) => a + Math.max(0, f.due), 0);
   const up = exams.filter(e => e.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
   const nt = notices.sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 4);
-  main().innerHTML = `<div class="cards">
+  main().innerHTML = (hol ? `<div class="panel" style="border-color:#e0b252">🏖 আজ কোচিং ছুটি${holReason(t) ? ' — ' + esc(holReason(t)) : ''}</div>` : '') + `<div class="cards">
    <div class="card"><div class="n">${bn(act.size)}</div><div class="l">মোট সক্রিয় শিক্ষার্থী</div></div>
+   <div class="card"><div class="n">${bn(nStaff)}</div><div class="l">মোট সক্রিয় শিক্ষক/স্টাফ</div></div>
    <div class="card"><div class="n">${bn(pres)}</div><div class="l">আজ উপস্থিত</div></div>
    <div class="card ${abs ? 'red' : ''}"><div class="n">${bn(abs)}</div><div class="l">আজ অনুপস্থিত</div></div>
    <div class="card"><div class="n">${bn(lev)}</div><div class="l">আজ ছুটিতে (শিক্ষার্থী)</div></div>
-   <div class="card"><div class="n">${bn(activeStudents().filter(x => !att.some(y => y.studentId === x.id) && !(byId(S.batches, x.batchId) && isOffDay(byId(S.batches, x.batchId), t))).length)}</div><div class="l">আজ হাজিরা নেওয়া হয়নি</div></div>
-   ${sf ? `<div class="card"><div class="n">${bn(sP)}/${bn(nStaff)}</div><div class="l">আজ শিক্ষক/স্টাফ উপস্থিত</div></div><div class="card ${sA ? 'red' : ''}"><div class="n">${bn(sA)}</div><div class="l">শিক্ষক/স্টাফ অনুপস্থিত</div></div><div class="card"><div class="n">${bn(sL)}</div><div class="l">শিক্ষক/স্টাফ ছুটিতে</div></div><div class="card"><div class="n">${bn(Math.max(0, nStaff - satt.length))}</div><div class="l">স্টাফ হাজিরা বাকি</div></div>` : ''}
-   ${fn ? `<div class="card"><div class="n">${money(todayFee)}</div><div class="l">আজকের ফি কালেকশন</div></div><div class="card"><div class="n">${money(monthFee)}</div><div class="l">এ মাসের কালেকশন</div></div><div class="card red"><div class="n">${money(due)}</div><div class="l">মোট বকেয়া</div></div>` : ''}
+   <div class="card"><div class="n">${bn(hol ? 0 : activeStudents().filter(x => !att.some(y => y.studentId === x.id) && !(byId(S.batches, x.batchId) && isOffDay(byId(S.batches, x.batchId), t))).length)}</div><div class="l">আজ হাজিরা নেওয়া হয়নি</div></div>
+   ${sf ? `<div class="card"><div class="n">${bn(sP)}/${bn(nStaff)}</div><div class="l">আজ শিক্ষক/স্টাফ উপস্থিত</div></div><div class="card ${sA ? 'red' : ''}"><div class="n">${bn(sA)}</div><div class="l">শিক্ষক/স্টাফ অনুপস্থিত</div></div><div class="card"><div class="n">${bn(sL)}</div><div class="l">শিক্ষক/স্টাফ ছুটিতে</div></div><div class="card"><div class="n">${bn(hol ? 0 : Math.max(0, nStaff - satt.length))}</div><div class="l">স্টাফ হাজিরা বাকি</div></div>` : ''}
+   ${fn ? `<div class="card"><div class="n">${money(todayFee)}</div><div class="l">আজকের ফি কালেকশন</div></div>${sf ? `<div class="card"><div class="n">${money(todayOth)}</div><div class="l">আজকের অন্যান্য আয়</div></div><div class="card red"><div class="n">${money(todayExp)}</div><div class="l">আজকের খরচ (বেতনসহ)</div></div>` : ''}<div class="card"><div class="n">${money(monthFee)}</div><div class="l">এ মাসের কালেকশন</div></div><div class="card red"><div class="n">${money(due)}</div><div class="l">মোট বকেয়া</div></div>` : ''}
    <div class="card"><div class="n">${bn(S.batches.filter(b => b.status !== 'inactive').length)}</div><div class="l">চালু ব্যাচ</div></div></div>
    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">
    <div class="panel"><h3>আসন্ন পরীক্ষা</h3>${TB('dx', ['পরীক্ষা', 'তারিখ', 'ব্যাচ'], up.map(e => [esc(e.name), fmtDate(e.date), e.batchId ? esc(batchName(e.batchId)) : 'সব']))}</div>
@@ -29,7 +31,7 @@ P.dashboard = async () => {
 };
 
 /* ================= expenses ================= */
-const EXP_CATS = ['বাড়িভাড়া', 'প্রিন্টিং ও স্টেশনারি', 'ইউটিলিটি বিল', 'মার্কেটিং', 'মেরামত', 'অন্যান্য'];
+const EXP_CATS = ['বাড়িভাড়া', 'প্রিন্টিং ও স্টেশনারি', 'ইউটিলিটি বিল', 'মার্কেটিং', 'মেরামত', 'ঋণ পরিশোধ', 'অন্যান্য'];
 P.expenses = () => {
   main().innerHTML = `<div class="bar"><input type="month" id="em" value="${monthNow()}"><button class="btn pri" data-act="newExp">+ নতুন খরচ / ভাউচার</button></div><div id="eout">${loading}</div>`;
   const draw = async () => {
@@ -48,21 +50,62 @@ A.newExp = () => expForm(); A.editExp = d => expForm(S._exp.find(x => x.id === d
 A.delExp = d => { if (remove('expenses', d.id)) setTimeout(() => S.refresh && S.refresh(), 600) };
 A.voucher = d => { const e = S._exp.find(x => x.id === d.id); printHtml(centerHead('খরচের ভাউচার') + `<p>ভাউচার নং: <b>${esc(e.voucherNo || '')}</b> &nbsp; তারিখ: ${fmtDate(e.date)}</p><table style="width:100%;border:1px solid #000"><tr><th>খাত</th><th>প্রাপক</th><th>বিবরণ</th><th>পরিমাণ</th></tr><tr><td>${esc(e.category)}</td><td>${esc(e.payee || '')}</td><td>${esc(e.note || '')}</td><td><b>${money(e.amount)}</b></td></tr></table>${sigBlock('প্রাপকের স্বাক্ষর', 'অনুমোদনকারী')}`) };
 
+/* ================= অন্যান্য আয় ================= */
+const INC_CATS = ['পুরাতন সামগ্রী বিক্রয়', 'বকেয়া আদায় (বাইরের)', 'অনুদান / সহায়তা', 'বই / খাতা / সামগ্রী বিক্রয়', 'ঋণ গ্রহণ (লোন)', 'অন্যান্য'];
+const LOAN_CAT = 'ঋণ গ্রহণ (লোন)';
+P.incomes = () => {
+  main().innerHTML = `<div class="bar"><input type="month" id="im" value="${monthNow()}"><button class="btn pri" data-act="newInc">+ নতুন আয় এন্ট্রি</button></div><p class="mut">স্টুডেন্টের ফি ছাড়া অন্য যেকোনো টাকা পেলে এখানে লিখুন। ঋণ/লোন নেওয়া টাকাও এখানে লিখবেন — এটা ক্যাশে জমা হবে কিন্তু লাভের হিসাবে ধরা হবে না। ঋণ ফেরত দিলে "আয়-ব্যয়" পাতায় খাত "ঋণ পরিশোধ" দিয়ে খরচ লিখুন।</p><div id="iout">${loading}</div>`;
+  const draw = async () => {
+    const m = $('#im').value; const rows = (await getRange('incomes', m + '-01', m + '-31')).sort((a, b) => a.date.localeCompare(b.date)); S._inc = rows;
+    const byCat = {}; rows.forEach(r => byCat[r.category] = (byCat[r.category] || 0) + num(r.amount));
+    const tot = rows.filter(r => !r.loan).reduce((a, r) => a + num(r.amount), 0), loan = rows.filter(r => r.loan).reduce((a, r) => a + num(r.amount), 0);
+    $('#iout').innerHTML = `<div class="cards">${Object.entries(byCat).map(([k, v]) => `<div class="card"><div class="n">${money(v)}</div><div class="l">${esc(k)}</div></div>`).join('')}<div class="card"><div class="n">${money(tot)}</div><div class="l">মোট অন্যান্য আয় (লোন বাদে)</div></div>${loan ? `<div class="card red"><div class="n">${money(loan)}</div><div class="l">ঋণ গ্রহণ (আয় নয়)</div></div>` : ''}</div>` + TBAR('it', 'অন্যান্য আয় - ' + monthName(m)) +
+      TB('it', ['তারিখ', 'রশিদ', 'খাত', 'কার কাছ থেকে', 'বিবরণ', 'পরিমাণ', '~'], rows.map(r => [fmtDate(r.date), r.receiptNo || '', esc(r.category), esc(r.payee || ''), esc(r.note || ''), money(r.amount), `~<button class="btn sm" data-act="editInc" data-id="${r.id}">✎</button> <button class="btn sm red" data-act="delInc" data-id="${r.id}">✕</button>`]));
+  };
+  $('#im').onchange = draw; draw(); S.refresh = draw;
+};
+function incForm(e = {}) {
+  modal(e.id ? 'আয় সম্পাদনা' : 'নতুন আয় এন্ট্রি', `<div class="grid">${F('তারিখ', 'date', e.date || today(), 'date', 'required')}${SEL('খাত', 'category', INC_CATS.map(c => [c, c]), e.category)}${F('পরিমাণ *', 'amount', e.amount ?? '', 'number', 'required')}${F('কার কাছ থেকে', 'payee', e.payee)}</div>${F('বিবরণ', 'note', e.note)}`,
+    async d => { if (num(d.amount) <= 0) throw new Error('টাকার পরিমাণ দিন'); const data = { date: d.date, category: d.category, amount: num(d.amount), payee: d.payee || '', note: d.note || '', loan: d.category === LOAN_CAT }; if (!e.id) data.receiptNo = 'I' + d.date.replace(/-/g, '').slice(2) + '-' + Math.floor(Math.random() * 9000 + 1000); save('incomes', e.id, data); setTimeout(() => S.refresh && S.refresh(), 600) });
+}
+A.newInc = () => incForm(); A.editInc = d => incForm(S._inc.find(x => x.id === d.id));
+A.delInc = d => { if (remove('incomes', d.id)) setTimeout(() => S.refresh && S.refresh(), 600) };
+
+/* ================= কোচিং ছুটি ================= */
+window.isHol = d => (S.holidays || []).some(h => h.date === d);
+window.holReason = d => ((S.holidays || []).find(h => h.date === d) || {}).reason || '';
+P.holidays = () => {
+  const draw = () => {
+    const l = (S.holidays || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+    $('#hout').innerHTML = TBAR('ht', 'কোচিং ছুটির তালিকা') + TB('ht', ['তারিখ', 'বার', 'কারণ', '~'], l.map(h => [fmtDate(h.date), dayOfDate(h.date), esc(h.reason || ''), `~<button class="btn sm red" data-act="delHol" data-id="${h.id}">✕</button>`]));
+  };
+  main().innerHTML = `<div class="panel"><h3>কোচিং ছুটি দিন</h3><p class="mut">যেদিন কোচিং বন্ধ থাকবে সেই তারিখ দিন। ঐ দিনগুলোতে ছাত্র-ছাত্রীর "হাজিরা নেওয়া হয়নি" গণনা হবে না এবং শিক্ষক/স্টাফের অনুপস্থিতি কর্তনও হবে না। এক দিনের ছুটি হলে "থেকে" ও "পর্যন্ত" একই তারিখ দিন।</p>
+   <form id="hf"><div class="grid">${F('থেকে', 'from', today(), 'date', 'required')}${F('পর্যন্ত', 'to', today(), 'date', 'required')}${F('কারণ (যেমন: ঈদ, বন্যা, পরীক্ষা)', 'reason', '')}</div><button class="btn pri" type="submit">ছুটি যোগ করুন</button></form></div><div id="hout"></div>`;
+  $('#hf').onsubmit = e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (f.to < f.from) return toast('"পর্যন্ত" তারিখ আগে হতে পারে না', 1);
+    const days = []; let d = new Date(f.from + 'T00:00:00'); const end = new Date(f.to + 'T00:00:00'); if ((end - d) / 864e5 > 60) return toast('একবারে সর্বোচ্চ ৬১ দিন', 1);
+    for (; d <= end; d = new Date(d.getTime() + 864e5)) days.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+    days.forEach(x => save('holidays', x, { date: x, reason: f.reason || '' })); toast(bn(days.length) + ' দিনের ছুটি যোগ হয়েছে');
+  };
+  A.delHol = d => { remove('holidays', d.id); };
+  draw(); S.refresh = draw;
+};
+
 /* ================= financial report ================= */
 P.finreport = () => {
   main().innerHTML = `<div class="bar"><select id="fm"><option value="m">মাসিক</option><option value="y">বার্ষিক</option></select><input type="month" id="fmv" value="${monthNow()}"><input type="number" id="fyv" value="${today().slice(0, 4)}" style="width:100px" hidden><button class="btn pri" id="fgo">রিপোর্ট</button></div><div id="fout"></div>`;
   $('#fm').onchange = e => { $('#fmv').hidden = e.target.value === 'y'; $('#fyv').hidden = e.target.value === 'm' };
   $('#fgo').onclick = async () => {
     const y = $('#fm').value === 'y'; const a = y ? $('#fyv').value + '-01' : $('#fmv').value + '-01', b = y ? $('#fyv').value + '-12-31' : $('#fmv').value + '-31';
-    const [led, exp, pay, all] = await Promise.all([getRange('ledger', a, b), getRange('expenses', a, b), getRange('salaryPayments', a, b).then(r => r.map(p => ({ status: 'paid', net: p.amount, month: (p.date || '').slice(0, 7) }))), getAll('ledger')]);
+    const [led, exp, inc2, pay, all] = await Promise.all([getRange('ledger', a, b), getRange('expenses', a, b), getRange('incomes', a, b), getRange('salaryPayments', a, b).then(r => r.map(p => ({ status: 'paid', net: p.amount, month: (p.date || '').slice(0, 7) }))), getAll('ledger')]);
     const pays = led.filter(r => r.type === 'payment'); const inc = pays.reduce((s, r) => s + num(r.amount), 0), disc = pays.reduce((s, r) => s + num(r.discount), 0);
-    const ex = exp.reduce((s, r) => s + num(r.amount), 0); const sal = pay.filter(p => p.status === 'paid').reduce((s, p) => s + num(p.net), 0);
+    const oth = inc2.filter(r => !r.loan).reduce((s, r) => s + num(r.amount), 0), loanIn = inc2.filter(r => r.loan).reduce((s, r) => s + num(r.amount), 0), loanOut = exp.filter(r => r.category === 'ঋণ পরিশোধ').reduce((s, r) => s + num(r.amount), 0); const ex = exp.filter(r => r.category !== 'ঋণ পরিশোধ').reduce((s, r) => s + num(r.amount), 0); const sal = pay.filter(p => p.status === 'paid').reduce((s, p) => s + num(p.net), 0);
     const act = new Set(activeStudents().map(s => s.id)); const due = Object.entries(finMap(all)).filter(([id]) => act.has(id)).reduce((s, [, f]) => s + Math.max(0, f.due), 0);
-    const hd = {}; pays.forEach(r => hd[r.head] = (hd[r.head] || 0) + num(r.amount)); const ct = {}; exp.forEach(r => ct[r.category] = (ct[r.category] || 0) + num(r.amount)); if (sal) ct['বেতন (পে-রোল)'] = sal;
-    const net = inc - ex - sal; const label = y ? $('#fyv').value + ' সাল' : monthName($('#fmv').value);
-    const mon = {}; if (y) { pays.forEach(r => { const k = r.date.slice(0, 7); (mon[k] = mon[k] || { i: 0, e: 0 }).i += num(r.amount) }); exp.forEach(r => { const k = r.date.slice(0, 7); (mon[k] = mon[k] || { i: 0, e: 0 }).e += num(r.amount) }); pay.filter(p => p.status === 'paid').forEach(p => { (mon[p.month] = mon[p.month] || { i: 0, e: 0 }).e += num(p.net) }) }
-    $('#fout').innerHTML = `<div class="cards"><div class="card"><div class="n">${money(inc)}</div><div class="l">মোট আয় (ফি আদায়)</div></div><div class="card red"><div class="n">${money(ex + sal)}</div><div class="l">মোট ব্যয়</div></div><div class="card ${net < 0 ? 'red' : ''}"><div class="n">${money(net)}</div><div class="l">নিট ${net < 0 ? 'ক্ষতি' : 'লাভ'}</div></div><div class="card"><div class="n">${money(due)}</div><div class="l">বর্তমান মোট বকেয়া</div></div><div class="card"><div class="n">${money(disc)}</div><div class="l">দেওয়া ছাড়</div></div></div>
-     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px"><div class="panel"><h3>আয় (খাতভিত্তিক)</h3>${TBAR('ft1', 'আয় - ' + label)}${TB('ft1', ['খাত', 'পরিমাণ'], Object.entries(hd).map(([k, v]) => [esc(k), money(v)]), `<tfoot><tr><td>মোট</td><td>${money(inc)}</td></tr></tfoot>`)}</div>
+    const hd = {}; pays.forEach(r => hd[r.head] = (hd[r.head] || 0) + num(r.amount)); inc2.filter(r => !r.loan).forEach(r => hd[r.category] = (hd[r.category] || 0) + num(r.amount)); const ct = {}; exp.filter(r => r.category !== 'ঋণ পরিশোধ').forEach(r => ct[r.category] = (ct[r.category] || 0) + num(r.amount)); if (sal) ct['বেতন (পে-রোল)'] = sal;
+    const incAll = inc + oth; const net = incAll - ex - sal; const label = y ? $('#fyv').value + ' সাল' : monthName($('#fmv').value);
+    const mon = {}; if (y) { pays.forEach(r => { const k = r.date.slice(0, 7); (mon[k] = mon[k] || { i: 0, e: 0 }).i += num(r.amount) }); inc2.filter(r => !r.loan).forEach(r => { const k = r.date.slice(0, 7); (mon[k] = mon[k] || { i: 0, e: 0 }).i += num(r.amount) }); exp.filter(r => r.category !== 'ঋণ পরিশোধ').forEach(r => { const k = r.date.slice(0, 7); (mon[k] = mon[k] || { i: 0, e: 0 }).e += num(r.amount) }); pay.filter(p => p.status === 'paid').forEach(p => { (mon[p.month] = mon[p.month] || { i: 0, e: 0 }).e += num(p.net) }) }
+    $('#fout').innerHTML = `<div class="cards"><div class="card"><div class="n">${money(incAll)}</div><div class="l">মোট আয় (ফি ${oth ? '+ অন্যান্য' : 'আদায়'})</div></div><div class="card red"><div class="n">${money(ex + sal)}</div><div class="l">মোট ব্যয়</div></div><div class="card ${net < 0 ? 'red' : ''}"><div class="n">${money(net)}</div><div class="l">নিট ${net < 0 ? 'ক্ষতি' : 'লাভ'}</div></div><div class="card"><div class="n">${money(due)}</div><div class="l">বর্তমান মোট বকেয়া</div></div><div class="card"><div class="n">${money(disc)}</div><div class="l">দেওয়া ছাড়</div></div>${loanIn || loanOut ? `<div class="card"><div class="n">${money(loanIn)} / ${money(loanOut)}</div><div class="l">ঋণ গ্রহণ / পরিশোধ (লাভ-ক্ষতিতে ধরা হয়নি)</div></div>` : ''}</div>
+     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px"><div class="panel"><h3>আয় (খাতভিত্তিক)</h3>${TBAR('ft1', 'আয় - ' + label)}${TB('ft1', ['খাত', 'পরিমাণ'], Object.entries(hd).map(([k, v]) => [esc(k), money(v)]), `<tfoot><tr><td>মোট</td><td>${money(incAll)}</td></tr></tfoot>`)}</div>
      <div class="panel"><h3>ব্যয় (খাতভিত্তিক)</h3>${TBAR('ft2', 'ব্যয় - ' + label)}${TB('ft2', ['খাত', 'পরিমাণ'], Object.entries(ct).map(([k, v]) => [esc(k), money(v)]), `<tfoot><tr><td>মোট</td><td>${money(ex + sal)}</td></tr></tfoot>`)}</div></div>
      ${y ? `<div class="panel"><h3>মাসওয়ারি</h3>${TBAR('ft3', 'মাসওয়ারি আয়-ব্যয় ' + label)}${TB('ft3', ['মাস', 'আয়', 'ব্যয়', 'নিট'], Object.keys(mon).sort().map(k => [monthName(k), money(mon[k].i), money(mon[k].e), money(mon[k].i - mon[k].e)]))}</div>` : ''}`;
   };
@@ -71,7 +114,7 @@ P.finreport = () => {
 /* ================= staff / HRM ================= */
 const SAL = { fixed: 'ফিক্সড বেতন', perClass: 'ক্লাসভিত্তিক', revenue: 'রেভিনিউ শেয়ারিং (%)' };
 function staffForm(s = {}) {
-  modal(s.id ? 'স্টাফ সম্পাদনা' : 'নতুন শিক্ষক / স্টাফ', `<div class="grid">${F('নাম *', 'name', s.name, 'text', 'required')}${F('পদবি', 'post', s.post)}${F('মোবাইল', 'phone', s.phone, 'tel')}${F('বিষয়ের দায়িত্ব', 'subject', s.subject)}${F('নিয়োগের তারিখ', 'joinDate', s.joinDate, 'date')}${F('ঠিকানা', 'address', s.address)}
+  modal(s.id ? 'স্টাফ সম্পাদনা' : 'নতুন শিক্ষক / স্টাফ', `<div class="grid">${F('নাম *', 'name', s.name, 'text', 'required')}${F('পদবি', 'post', s.post)}${F('মোবাইল', 'phone', s.phone, 'tel')}${F('বিষয়ের দায়িত্ব', 'subject', s.subject)}${F('নিয়োগের তারিখ', 'joinDate', s.joinDate, 'date')}${F('স্লোগান (শিটের উপরে ছাপা হবে)', 'slogan', s.slogan)}${F('ঠিকানা', 'address', s.address)}
    ${SEL('বেতনের ধরন', 'salaryType', Object.entries(SAL), s.salaryType || 'fixed')}${F('রেট (বেতন / প্রতি ক্লাস টাকা / শেয়ার %)', 'rate', s.rate ?? '', 'number')}${SEL('অবস্থা', 'status', [['active', 'সক্রিয়'], ['inactive', 'নিষ্ক্রিয়']], s.status || 'active')}</div>`,
     async d => { save('staff', s.id, { name: d.name.trim(), post: d.post, phone: d.phone, subject: d.subject, joinDate: d.joinDate, address: d.address, salaryType: d.salaryType, rate: num(d.rate), status: d.status }) });
 }
@@ -266,7 +309,7 @@ A.newUser = () => modal('নতুন ইউজার', `${F('নাম *', 'nam
 A.editUser = d => { const x = S._us.find(y => y.id === d.id); modal('ইউজার সম্পাদনা', `${F('নাম', 'name', x.name)}${SEL('রোল', 'role', Object.entries(ROLES), x.role)}${SEL('শিক্ষার্থী', 'studentId', S.students.map(s => [s.id, s.name + ' (' + s.stdId + ')']), x.studentId, '— নেই —')}${SEL('অবস্থা', 'active', [['true', 'সক্রিয়'], ['false', 'বন্ধ']], String(x.active !== false))}`, async f => { if (x.id === S.user.uid && (f.role !== 'admin' || f.active === 'false')) throw new Error('নিজের অ্যাডমিন রোল/অ্যাক্সেস বন্ধ করা যাবে না'); await col('users').doc(x.id).set({ name: f.name, role: f.role, studentId: f.studentId, active: f.active === 'true' }, { merge: true }); audit('ইউজার পরিবর্তন', 'users', x.id, f.role); P.users() }) };
 
 /* ================= audit & backup ================= */
-const BK = ['students', 'batches', 'staff', 'attendance', 'ledger', 'expenses', 'payroll', 'staffAtt', 'workRecords', 'exams', 'marks', 'results', 'notices', 'smsLog', 'settings', 'users'];
+const BK = ['students', 'batches', 'staff', 'attendance', 'ledger', 'expenses', 'incomes', 'holidays', 'payroll', 'staffAtt', 'workRecords', 'exams', 'marks', 'results', 'notices', 'smsLog', 'settings', 'users'];
 P.audit = async () => {
   const lg = await col('audit').orderBy('ts', 'desc').limit(200).get().then(s => s.docs.map(d => d.data()));
   main().innerHTML = `<div class="panel"><h3>ব্যাকআপ</h3><p class="mut">সব তথ্য একটি ফাইলে ডাউনলোড হবে। সপ্তাহে অন্তত একবার নিন এবং ফাইলটি Google Drive/পেনড্রাইভে রাখুন।</p><button class="btn pri" data-act="backup">⬇ ব্যাকআপ ডাউনলোড</button> <label class="btn">⬆ রিস্টোর (JSON ফাইল)<input type="file" accept=".json" id="rst" hidden></label><div class="mut" style="margin-top:6px">সর্বশেষ ব্যাকআপ: ${localStorage.getItem('lastBackup') ? new Date(+localStorage.getItem('lastBackup')).toLocaleString('bn-BD') : 'নেওয়া হয়নি'}</div></div>
@@ -295,7 +338,7 @@ P.settings = async () => {
   $('#lg').onchange = async e => pend.logo = await shrinkImage(e.target.files[0], 200, 200, .85);
   $('#sg').onchange = async e => pend.sign = await shrinkImage(e.target.files[0], 300, 120, .85);
   $('#sf').onsubmit = e => { e.preventDefault(); const d = fd(e.target);
-    save('settings', 'main', { name: d.name, address: d.address, phone: d.phone, director: d.director, autoSmsAbsent: !!d.autoSmsAbsent, tplAbsent: d.tplAbsent, tplDue: d.tplDue, tplResult: d.tplResult, ...pend });
+    save('settings', 'main', { name: d.name, slogan: d.slogan || '', address: d.address, phone: d.phone, director: d.director, autoSmsAbsent: !!d.autoSmsAbsent, tplAbsent: d.tplAbsent, tplDue: d.tplDue, tplResult: d.tplResult, ...pend });
     S.sms = { url: d.url.trim(), key: d.key.trim(), sender: d.sender.trim(), defaultPassword: (d.defaultPassword || '').trim(), idYear: String(d.idYear || '').replace(/\D/g, '').slice(0, 2) }; save('settings', 'sms', S.sms); toast('সেটিংস সেভ হয়েছে') };
 };
 
@@ -346,6 +389,7 @@ function startApp(prof) {
   if (S.role !== 'student') {
     col(isTeacherRole() ? 'sp' : 'students').onSnapshot(s => { S.students = s.docs.map(d => ({ id: d.id, ...d.data() })); onCore() }, err);
     col('batches').onSnapshot(s => { S.batches = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.name || '').localeCompare(b.name || '')); onCore() }, err);
+    col('holidays').onSnapshot(s => { S.holidays = s.docs.map(d => ({ id: d.id, ...d.data() })); onCore() }, err);
     if (has('admin', 'accountant', 'operator')) col('staff').onSnapshot(s => { S.staff = s.docs.map(d => ({ id: d.id, ...d.data() })); onCore() }, err);
   }
   const home = () => S.role === 'student' ? 'me' : 'dashboard';

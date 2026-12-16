@@ -13,24 +13,12 @@
   const hhmm = () => new Date().toTimeString().slice(0, 5);
   const toMin = t => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m };
   /* শিফট হিসাব: শিফট "08:00-11:00" লাইন; দিনের punches [{i,o}] */
-  /* সাপ্তাহিক শিডিউল: প্রতি লাইন "[দিন,দিন] HH:MM-HH:MM"; দিন না লিখলে শুক্র ছাড়া প্রতিদিন। */
-  const DAYN = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'];
-  const parseLine = x => { const m = String(x).match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/); if (!m) return null; const a = toMin(m[1]), b = toMin(m[2]); if (a == null || b == null || b <= a) return null; const dt = String(x).slice(0, m.index).split(/[\s,،]+/).filter(Boolean); const days = new Set(); dt.forEach(k => { const i = DAYN.findIndex(n => k.length >= 2 && n.startsWith(k)); if (i >= 0) days.add(i) }); return { days: days.size ? days : null, a, b } };
-  window.parseShiftLine = parseLine;
-  const shiftsOf = s => (s.shifts || []).map(parseLine).filter(Boolean);
-  const shiftsFor = (s, d) => { const dow = d ? new Date(d + 'T00:00:00').getDay() : -1; return shiftsOf(s).filter(r => r.days ? r.days.has(dow) : dow !== 5).map(r => [r.a, r.b]) };
-  window.shiftsFor = shiftsFor;
-  const monthSched = (s, m) => { let tot = 0; const n = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(); for (let d = 1; d <= n; d++) tot += shiftsFor(s, m + '-' + String(d).padStart(2, '0')).reduce((x, r) => x + r[1] - r[0], 0); return tot };
-  const punchesOf = a => (a.punches && a.punches.length ? a.punches : (a.inTime && a.outTime ? [{ i: a.inTime, o: a.outTime }] : [])).map(p => [toMin(p.i), toMin(p.o)]).filter(p => p[0] != null && p[1] != null && p[1] > p[0]);
-  const GRACE = 5, isFri = d => !!d && new Date(d + 'T00:00:00').getDay() === 5;
+  const isFri = d => !!d && new Date(d + 'T00:00:00').getDay() === 5;
   window.isFri = isFri;
-  /* যে দিন শিডিউলে নেই (শুক্র বা ওই শিক্ষকের অফ-ডে) সেদিন কাজ করলে পুরো সময় ওভারটাইম। শিডিউলের দিনে প্রতি শিফটে ৫ মিনিট পর্যন্ত দেরি ছাড়; ৫ মিনিটের বেশি হলে পুরোটাই কর্তন */
-  window.shiftDay = (s, a) => { if (!shiftsOf(s).length || a.status !== 'P') return null; const sh = shiftsFor(s, a.date), pu = punchesOf(a); const sched = sh.reduce((x, r) => x + r[1] - r[0], 0);
-    if (!sh.length) return { sched: 0, deficit: 0, extra: pu.reduce((x, p) => x + p[1] - p[0], 0) };
-    if (!pu.length) return { sched, deficit: 0, extra: 0, none: true };
-    let cov = 0, def = 0; sh.forEach(r => { let c = 0; pu.forEach(p => c += Math.max(0, Math.min(r[1], p[1]) - Math.max(r[0], p[0]))); cov += c; const d = r[1] - r[0] - c; def += d > GRACE ? d : 0 });
-    const tot = pu.reduce((x, p) => x + p[1] - p[0], 0); return { sched, deficit: def, extra: Math.max(0, tot - cov) } };
-  const hhmm2 = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  /* পাঞ্চ: staffAtt/{date_staffId} এ times = ['07:03:04', ...] (HH:MM:SS) */
+  const t12s = t => { if (!t) return ''; const [h, m, s] = t.split(':').map(Number); return String(h % 12 || 12).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s || 0).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM') };
+  const timesOf = a => (a.times && a.times.length ? a.times : [a.inTime, a.outTime].filter(Boolean).map(x => x.length === 5 ? x + ':00' : x)).slice().sort();
+  window.timesOf = timesOf; window.t12s = t12s;
   const hoursOf = (a, b) => { const x = toMin(a), y = toMin(b); return x == null || y == null || y < x ? '' : ((y - x) / 60).toFixed(1) };
 
   /* ---- লগইন তৈরি ---- */
@@ -141,12 +129,11 @@
     const ui0 = s.role === 'admin' ? 'admin' : s.role === 'manager' || s.role === 'accountant' ? 'manager' : 'staff';
     const uiOpts = S.role === 'admin' ? [['staff', 'স্টাফ'], ['manager', 'ম্যানেজার'], ['admin', 'এডমিন']] : [['staff', 'স্টাফ']];
     modal(s.id ? 'স্টাফ সম্পাদনা' : 'নতুন শিক্ষক / স্টাফ', `<div class="grid">${F('নাম *', 'name', s.name, 'text', 'required')}${F('পদবি', 'post', s.post)}${F('মোবাইল * (এটিই লগইন আইডি)', 'phone', s.phone, 'tel', 'required')}${F('নিয়োগের তারিখ', 'joinDate', s.joinDate, 'date')}${F('ঠিকানা', 'address', s.address)}
-     ${TA('সাপ্তাহিক শিডিউল (প্রতি লাইনে একটি; দিন না লিখলে শুক্র ছাড়া প্রতিদিন) যেমন: 08:00-11:00 অথবা শনি,সোম,বুধ 14:00-16:00', 'shifts', (s.shifts || []).join('\n'))}${F('বাড়তি সময়ের রেট (ঘণ্টা প্রতি টাকা, ফাঁকা = ৩২)', 'otRate', s.otRate ?? '', 'number')}
      ${SEL('সফটওয়্যারে ভূমিকা', 'uiRole', uiOpts, ui0)}${SEL('বেতনের ধরন', 'salaryType', Object.entries(SAL), s.salaryType || 'fixed')}${F('ফিক্সড বেতন (মাসিক টাকা)', 'fixedPay', s.fixedPay ?? (s.salaryType === 'perClass' ? '' : (s.rate ?? '')), 'number')}${F('রেট (প্রতি ক্লাস টাকা)', 'rate', s.salaryType === 'perClass' || s.salaryType === 'mixed' ? (s.rate ?? '') : '', 'number')}${SEL('অবস্থা', 'status', [['active', 'সক্রিয়'], ['inactive', 'নিষ্ক্রিয়']], s.status || 'active')}</div>${s.id ? '' : '<p class="mut">সেভ করলে এই মোবাইল নম্বর দিয়ে লগইন নিজে থেকেই তৈরি হবে।</p>'}`,
       async d => {
         const phone = d.phone.replace(/\D/g, ''); if (phone.length < 6) throw new Error('সঠিক মোবাইল নম্বর দিন');
         const role = acctRole(d.uiRole);
-        const data = { name: d.name.trim(), post: d.post, phone, joinDate: d.joinDate, address: d.address, role, salaryType: d.salaryType, fixedPay: num(d.fixedPay), rate: num(d.rate), shifts: String(d.shifts || '').split('\n').map(x => x.trim().replace(/\s+/g, ' ')).filter(x => window.parseShiftLine(x)), otRate: d.otRate === '' || d.otRate == null ? '' : num(d.otRate), status: d.status };
+        const data = { name: d.name.trim(), post: d.post, phone, joinDate: d.joinDate, address: d.address, role, salaryType: d.salaryType, fixedPay: num(d.fixedPay), rate: num(d.rate), status: d.status };
         const id = save('staff', s.id, data);
         if (!s.id) createLogin({ loginId: phone, name: data.name, role, staffId: id }).then(c => showCreds([c])).catch(e => toast('লগইন তৈরি হয়নি: ' + e.message, 1));
         else if (s.role !== role || s.status !== d.status || s.name !== data.name) col('users').where('staffId', '==', id).get().then(q => q.docs.forEach(x => x.ref.update({ role, name: data.name, active: d.status !== 'inactive' }))).catch(e => toast('রোল আপডেট হয়নি: ' + e.message, 1));
@@ -155,7 +142,7 @@
   A.resetStaffPw = async d => { const q = await col('users').where('staffId', '==', d.id).get(); if (q.empty) return toast('এই স্টাফের লগইন নেই। "ইউজার ও রোল" থেকে বানান', 1); const x = q.docs[0]; if (!confirm('পাসওয়ার্ড রিসেট করবেন?')) return; const c = await resetLogin(x.data(), x.id); if (c) showCreds([c]) };
   P.staff = () => {
     main().innerHTML = `<div class="tabs"><button class="tab on" data-tab="l">প্রোফাইল</button><button class="tab" data-tab="w">কাজের রেকর্ড (ক্লাস সংখ্যা)</button></div><div id="tabc"></div>`;
-    const list = () => { const draw = () => $('#tabc').innerHTML = '<div class="bar"><button class="btn pri" data-act="newStaff">+ নতুন শিক্ষক / স্টাফ</button></div>' + TBAR('stf', 'শিক্ষক ও স্টাফ তালিকা') + TB('stf', ['নাম', 'পদবি', 'মোবাইল (লগইন আইডি)', 'রোল', 'বেতনের ধরন', 'ফিক্সড বেতন', 'রেট/ক্লাস', 'অবস্থা', '~'], S.staff.map(s => [esc(s.name), esc(s.post || ''), esc(s.phone || ''), ROLES[s.role] || 'স্টাফ', SAL[s.salaryType] || '', s.salaryType === 'perClass' ? '—' : money(s.fixedPay ?? s.rate), s.salaryType === 'fixed' ? '—' : money(s.rate), s.status === 'inactive' ? '<span class="pill">নিষ্ক্রিয়</span>' : '<span class="pill g">সক্রিয়</span>', `~<button class="btn sm" data-act="editStaff" data-id="${s.id}">এডিট</button> <button class="btn sm" data-act="resetStaffPw" data-id="${s.id}">🔑</button> <button class="btn sm red" data-act="delStaff" data-id="${s.id}">✕</button>`])); draw(); S.refresh = draw };
+    const list = () => { const draw = () => $('#tabc').innerHTML = '<div class="bar"><button class="btn pri" data-act="newStaff">+ নতুন শিক্ষক / স্টাফ</button><button class=\"btn\" data-act=\"staffSheet\">🖨 মাসিক হাজিরা শিট (প্রিন্ট)</button></div>' + TBAR('stf', 'শিক্ষক ও স্টাফ তালিকা') + TB('stf', ['নাম', 'পদবি', 'মোবাইল (লগইন আইডি)', 'রোল', 'বেতনের ধরন', 'ফিক্সড বেতন', 'রেট/ক্লাস', 'অবস্থা', '~'], S.staff.map(s => [esc(s.name), esc(s.post || ''), esc(s.phone || ''), ROLES[s.role] || 'স্টাফ', SAL[s.salaryType] || '', s.salaryType === 'perClass' ? '—' : money(s.fixedPay ?? s.rate), s.salaryType === 'fixed' ? '—' : money(s.rate), s.status === 'inactive' ? '<span class="pill">নিষ্ক্রিয়</span>' : '<span class="pill g">সক্রিয়</span>', `~<button class="btn sm" data-act="editStaff" data-id="${s.id}">এডিট</button> <button class="btn sm" data-act="resetStaffPw" data-id="${s.id}">🔑</button> <button class="btn sm red" data-act="delStaff" data-id="${s.id}">✕</button>`])); draw(); S.refresh = draw };
     const work = () => { $('#tabc').innerHTML = `<div class="bar"><input type="month" id="wm" value="${monthNow()}"><button class="btn pri" data-act="newWork">+ রেকর্ড যোগ</button></div><div id="wout"></div>`;
       const draw = async () => { const m = $('#wm').value; const r = (await getRange('workRecords', m + '-01', m + '-31')).sort((a, b) => a.date.localeCompare(b.date)); const sum = {}; r.forEach(x => sum[x.staffId] = (sum[x.staffId] || 0) + num(x.classes));
         $('#wout').innerHTML = `<div class="cards">${Object.entries(sum).map(([k, v]) => `<div class="card"><div class="n">${bn(v)}</div><div class="l">${esc(staffName(k))} (ক্লাস)</div></div>`).join('')}</div>` + TB('wt', ['তারিখ', 'নাম', 'ক্লাস', 'বিবরণ', '~'], r.map(x => [fmtDate(x.date), esc(staffName(x.staffId)), bn(x.classes), esc(x.note || ''), `~<button class="btn sm red" data-act="delWork" data-id="${x.id}">✕</button>`])) };
@@ -163,27 +150,85 @@
     tabs(t => t === 'l' ? list() : work()); list();
   };
 
-  /* ---- স্টাফ হাজিরা (ইন/আউট) ---- */
-  const pairHtml = (p, k, hint) => `<div class="tcell prs" style="margin-bottom:4px"><small class="mut" style="min-width:42px">${hint ? esc(hint) : 'দফা ' + bn(k + 1)}</small><span class="pr"><input type="time" class="sin" value="${p.i || ''}"><button type="button" class="btn sm" data-act="nowT">এখন</button> <input type="time" class="sout" value="${p.o || ''}"><button type="button" class="btn sm" data-act="nowT">এখন</button></span></div>`;
+
+  /* ===== ম্যানুয়াল মাসিক হাজিরা শিট (খালি, জনপ্রতি এক পাতা) ===== */
+  const EN_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], EN_MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const dmy = d => d ? d.split('-').reverse().join('-') : '';
+  const sheetCss = '<style>@page{size:A4 portrait;margin:8mm}.sh{page-break-after:always;font-family:"Noto Sans Bengali",Arial,sans-serif;font-size:12px}.sh:last-child{page-break-after:auto}.sh .ph{text-align:center;line-height:1.3;border-bottom:2px solid #000;padding-bottom:3px}.sh .ph img{height:16mm;float:left}.sh .ph b{font-size:24px}.sh .info{display:flex;justify-content:space-between;margin:6px 0;font-weight:700;font-size:13px}.sh table{width:100%;border-collapse:collapse}.sh th,.sh td{border:1px solid #000;padding:0 3px;text-align:center;height:7.6mm;font-size:11px;line-height:1.15}.sh th{height:auto;padding:3px}.sh td.fr{background:#eee}.sh .ft{display:flex;justify-content:space-between;margin-top:6px;font-weight:700;font-size:12px}</style>';
+  A.staffSheet = () => modal('মাসিক হাজিরা শিট প্রিন্ট (খালি)', `<div class="grid"><label class="f"><span>মাস</span><input type="month" name="m" value="${monthNow()}"></label>${SEL('কার জন্য', 'who', [['all', 'সব সক্রিয় স্টাফ (জনপ্রতি এক পাতা)'], ...S.staff.filter(s => s.status !== 'inactive').map(s => [s.id, s.name])], 'all')}</div>`, async d => {
+    const m = d.m || monthNow(), [Y, M] = m.split('-').map(Number), n = new Date(Y, M, 0).getDate(), c = S.settings || {};
+    const st = S.staff.filter(s => s.status !== 'inactive' && (d.who === 'all' || s.id === d.who)); if (!st.length) throw new Error('কোনো স্টাফ নেই');
+    const pages = st.map(s => { let fri = 0;
+      const rows = Array.from({ length: n }, (_, i) => { const dow = new Date(m + '-' + String(i + 1).padStart(2, '0') + 'T00:00:00').getDay(), isF = dow === 5; if (isF) fri++; const f = isF ? ' class="fr"' : ''; return `<tr><td>${i + 1}.</td><td${f}>${EN_DAYS[dow]}</td><td${f}></td><td${f}></td><td${f}></td><td></td><td></td><td></td><td></td></tr>` }).join('');
+      return `<div class="sh"><div class="ph">${c.logo ? `<img src="${c.logo}">` : ''}${c.slogan ? `<div style="font-size:12px">“${esc(c.slogan)}”</div>` : ''}<b>${esc(c.name || '')}</b><div>${esc(c.address || '')}</div>${c.phone ? `<div>মোবাইল নম্বর : ${esc(c.phone)}</div>` : ''}</div>
+        <div class="info"><div>Name:- ${esc(s.name)}<br>Mobile Number:- ${esc(s.phone || '')}</div><div>Designation:- ${esc(s.post || '')}<br>Month:- ${EN_MON[M - 1]}, Year: ${Y}${s.joinDate ? ' (' + dmy(s.joinDate) + ')' : ''}</div></div>
+        <table><thead><tr><th rowspan="2">Date</th><th rowspan="2">Day</th><th colspan="3">Official Working Hour</th><th colspan="3">Overtime</th><th rowspan="2">Signature</th></tr><tr><th>In Time</th><th>Out Time</th><th>Total Hour</th><th>Start Time</th><th>End Time</th><th>Total OT</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="ft"><span>Total Working Day:</span><span>Total Day Off: ${fri}</span><span>Total Absent Day:</span><span>Total OT:</span></div></div>`; });
+    setTimeout(() => printHtml(sheetCss + pages.join('')), 80);
+  }, { saveText: '🖨 প্রিন্ট' });
+
+  /* ---- স্টাফ হাজিরা: পাঞ্চ ---- */
+  const nowHMS = () => { const d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(x => String(x).padStart(2, '0')).join(':') };
+  async function doPunch(staffId, date, time) {
+    const id = `${date}_${staffId}`; let ex = {}; try { const s = await col('staffAtt').doc(id).get(); if (s.exists) ex = s.data() } catch (e) { }
+    const times = (ex.status === 'P' || !ex.status || ex.times) && ex.status !== 'A' && ex.status !== 'L' ? timesOf(ex) : [];
+    const tm = x => { const p = x.split(':').map(Number); return p[0] * 3600 + p[1] * 60 + (p[2] || 0) };
+    if (times.length && Math.abs(tm(time) - tm(times[times.length - 1])) < 60) return { dup: true, times };
+    times.push(time); times.sort();
+    save('staffAtt', id, { date, staffId, status: 'P', times, inTime: times[0].slice(0, 5), outTime: times.length > 1 ? times[times.length - 1].slice(0, 5) : '' });
+    return times;
+  }
+  const dayTimesHtml = (ts) => ts.length ? ts.map(t12s).join(', ') : '<span class="mut">—</span>';
   P.staffatt = () => {
-    main().innerHTML = `<div class="tabs"><button class="tab on" data-tab="e">এন্ট্রি (ইন/আউট)</button><button class="tab" data-tab="r">মাসিক সারসংক্ষেপ</button></div><div id="tabc"></div>`;
-    const entry = () => {
-      $('#tabc').innerHTML = `<div class="bar"><input type="date" id="sd" value="${today()}"><button class="btn pri" id="sgo">লোড</button></div><div id="sl"></div>`;
-      $('#sgo').onclick = async () => {
-        const d = $('#sd').value; const ex = Object.fromEntries((await getAll('staffAtt', ['date', '==', d])).map(x => [x.staffId, x])); const st = S.staff.filter(s => s.status !== 'inactive');
-        $('#sl').innerHTML = TB('sat1', ['নাম', 'অবস্থা', 'আসা – যাওয়া (প্রতি দফা)'], st.map(s => { const x = ex[s.id] || {}; const sh = shiftsFor(s, d).map(r => hhmm2(r[0]) + '-' + hhmm2(r[1])), pu = (x.punches && x.punches.length ? x.punches : (x.inTime || x.outTime ? [{ i: x.inTime, o: x.outTime }] : [])); const n = Math.max(sh.length, pu.length, 1); return [`<span data-sid="${s.id}" style="white-space:normal;min-width:130px;display:inline-block"><b>${esc(s.name)}</b><br><small class="mut">${esc(s.post || '')}${sh.length ? '<br>শিফট: ' + sh.join(', ') : ''}</small></span>`, `<select class="sst" style="width:120px;min-width:110px">${opt([['P', 'উপস্থিত'], ['A', 'অনুপস্থিত'], ['L', 'ছুটি']], x.status || 'P')}</select>`, Array.from({ length: n }, (_, k) => pairHtml(pu[k] || {}, k, sh[k])).join('') + '<button type="button" class="btn sm" data-act="addPair">+ আরেক দফা</button>'] }))+ '<div class="acts"><button class="btn pri" id="ssv">সেভ করুন</button></div>';
-        $('#ssv').onclick = () => { saveMany('staffAtt', $$('#sat1 tbody tr').map(tr => ({ id: `${d}_${$('[data-sid]', tr).dataset.sid}`, data: { date: d, staffId: $('[data-sid]', tr).dataset.sid, status: $('.sst', tr).value, ...(() => { const pu = $$('.prs', tr).map(q => ({ i: $('.sin', q).value, o: $('.sout', q).value })).filter(p => p.i || p.o); return { punches: pu, inTime: pu.length ? pu[0].i : '', outTime: pu.length ? pu[pu.length - 1].o : '' } })() } })), 'স্টাফ হাজিরা ' + d); toast('সেভ হয়েছে') };
+    const mgr = has('admin');
+    main().innerHTML = `<div class="tabs"><button class="tab on" data-tab="p">পাঞ্চ</button><button class="tab" data-tab="d">দিনের তালিকা</button><button class="tab" data-tab="r">মাসিক রিপোর্ট</button></div><div id="tabc"></div>`;
+    const punch = () => {
+      const act = S.staff.filter(s => s.status !== 'inactive').sort((a, b) => a.name.localeCompare(b.name, 'bn'));
+      $('#tabc').innerHTML = (isHol(today()) ? `<div class="panel" style="max-width:560px;margin:0 auto 10px;border-color:#e0b252">🏖 আজ কোচিং ছুটি${holReason(today()) ? ' — ' + esc(holReason(today())) : ''}</div>` : '') + `<div class="panel" style="max-width:560px;margin:0 auto;text-align:center"><h3 style="text-align:left">🕘 হাজিরা</h3><div id="clk" style="font-size:54px;font-weight:300;margin:6px 0"></div><div class="mut" id="clkd"></div>
+        <select id="pst" style="width:100%;margin:12px 0;font-size:17px;padding:10px"><option value="">— নিজের নাম বাছাই করুন —</option>${act.map(s => `<option value="${s.id}">${esc(s.name)}${s.post ? ' (' + esc(s.post) + ')' : ''}</option>`).join('')}</select>
+        <button class="btn pri" id="pgo" style="width:100%;font-size:18px;padding:12px">Punch In / Out</button><div id="pmsg" style="margin-top:12px"></div></div><div class="panel" id="ptd"></div>`;
+      const tick = () => { const c = $('#clk'); if (!c) return clearInterval(S._clk); const d = new Date(); c.textContent = nowHMS(); $('#clkd').textContent = fmtDate(today()) + ' · ' + dayOfDate(today()) };
+      clearInterval(S._clk); tick(); S._clk = setInterval(tick, 1000);
+      const today_ = async () => { const r = await getAll('staffAtt', ['date', '==', today()]); const by = Object.fromEntries(r.map(x => [x.staffId, x])); $('#ptd').innerHTML = '<h3>আজকের পাঞ্চ</h3>' + TB('ptd1', ['নাম', 'পাঞ্চ সময়', 'সংখ্যা'], act.filter(s => by[s.id] && timesOf(by[s.id]).length).map(s => { const ts = timesOf(by[s.id]); return [esc(s.name), dayTimesHtml(ts), bn(ts.length)] })) };
+      $('#pgo').onclick = async () => {
+        const sid = $('#pst').value; if (!sid) return toast('আগে নিজের নাম বাছাই করুন', 1);
+        const time = nowHMS(), r0 = await doPunch(sid, today(), time), s = stu_(sid); if (r0.dup) { $('#pmsg').innerHTML = '<div style="background:#fff3cd;border-radius:10px;padding:10px">⚠ এইমাত্র পাঞ্চ হয়েছে (১ মিনিটের মধ্যে দ্বিতীয়বার নেওয়া হয়নি)</div>'; return } const ts = r0;
+        $('#pmsg').innerHTML = `<div style="background:#e6f5ec;border-radius:10px;padding:10px"><b>✔ ${esc(s ? s.name : '')}</b><br>পাঞ্চ হয়েছে: <b>${t12s(time)}</b><div class="mut" style="margin-top:4px">আজ মোট ${bn(ts.length)} বার · ${ts.map(t12s).join(', ')}</div></div>`;
+        $('#pst').value = ''; toast('পাঞ্চ হয়েছে'); today_();
       };
+      today_();
+    };
+    const stu_ = id => S.staff.find(x => x.id === id);
+    const day = () => {
+      $('#tabc').innerHTML = `<div class="bar"><input type="date" id="sd" value="${today()}"><button class="btn pri" id="sgo">দেখুন</button></div><div id="sl"></div>`;
+      $('#sgo').onclick = async () => {
+        const d = $('#sd').value, r = await getAll('staffAtt', ['date', '==', d]), by = Object.fromEntries(r.map(x => [x.staffId, x]));
+        const act = S.staff.filter(s => s.status !== 'inactive');
+        $('#sl').innerHTML = TBAR('sdl', 'স্টাফ হাজিরা - ' + fmtDate(d)) + TB('sdl', ['নাম', 'অবস্থা', 'পাঞ্চ সময়', 'সংখ্যা', mgr ? '~' : ''].filter(Boolean), act.map(s => { const x = by[s.id], ts = x ? timesOf(x) : [], st = !x ? (isFri(d) ? 'শুক্রবার (ছুটি)' : 'অনুপস্থিত') : x.status === 'L' ? 'ছুটি' : x.status === 'A' ? 'অনুপস্থিত' : 'উপস্থিত'; return [esc(s.name), st, dayTimesHtml(ts), bn(ts.length), ...(mgr ? [`~<button class="btn sm" data-act="punchEdit" data-sid="${s.id}" data-date="${d}">✎ সংশোধন</button>`] : [])] }));
+        S.refresh = () => $('#sgo').click();
+      }; $('#sgo').click();
     };
     const rep = () => {
-      $('#tabc').innerHTML = `<div class="bar"><input type="month" id="sm" value="${monthNow()}"><button class="btn pri" id="srg">দেখুন</button></div><div id="so"></div>`;
-      $('#srg').onclick = async () => { const m = $('#sm').value; const r = await getRange('staffAtt', m + '-01', m + '-31'); const c = {}; r.forEach(x => { const o = c[x.staffId] = c[x.staffId] || { P: 0, A: 0, L: 0, h: 0 }; o[x.status]++; o.h += (x.punches && x.punches.length) ? x.punches.reduce((q, p) => q + num(hoursOf(p.i, p.o)), 0) : num(hoursOf(x.inTime, x.outTime)) });
-        $('#so').innerHTML = TBAR('sat', 'স্টাফ হাজিরা - ' + monthName(m)) + TB('sat', ['নাম', 'উপস্থিত', 'অনুপস্থিত', 'ছুটি', 'মোট ঘণ্টা'], S.staff.map(s => { const x = c[s.id] || { P: 0, A: 0, L: 0, h: 0 }; return [esc(s.name), bn(x.P), bn(x.A), bn(x.L), bn(x.h.toFixed(1))] })) };
+      $('#tabc').innerHTML = `<div class="bar"><input type="month" id="sm" value="${monthNow()}"><select id="ss">${S.staff.filter(s => s.status !== 'inactive').map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button class="btn pri" id="srg">দেখুন</button></div><div id="so"></div>`;
+      $('#srg').onclick = async () => {
+        const m = $('#sm').value, sid = $('#ss').value, s = stu_(sid); if (!s) return; const r = (await getRange('staffAtt', m + '-01', m + '-31')).filter(x => x.staffId === sid), by = Object.fromEntries(r.map(x => [x.date, x]));
+        const n = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(); let pres = 0, punches = 0, fri = 0;
+        const rows = Array.from({ length: n }, (_, i) => { const d = m + '-' + String(i + 1).padStart(2, '0'), x = by[d], ts = x ? timesOf(x) : []; if (isFri(d)) fri++; if (x && x.status === 'P' && ts.length) pres++; punches += ts.length; return [fmtDate(d), dayOfDate(d), x && x.status === 'L' ? 'ছুটি' : dayTimesHtml(ts), ts.length ? bn(ts.length) : ''] });
+        const ab = absentDays(s, m, r);
+        $('#so').innerHTML = `<div class="cards"><div class="card"><div class="n">${bn(pres)}</div><div class="l">উপস্থিত দিন</div></div><div class="card ${ab ? 'red' : ''}"><div class="n">${bn(ab)}</div><div class="l">ছুটি ছাড়া অনুপস্থিত</div></div><div class="card"><div class="n">${bn(punches)}</div><div class="l">মোট পাঞ্চ</div></div><div class="card"><div class="n">${bn(fri)}</div><div class="l">শুক্রবার (ছুটি)</div></div></div>` + TBAR('srp', s.name + ' - পাঞ্চ রিপোর্ট ' + monthName(m)) + TB('srp', ['তারিখ', 'বার', 'পাঞ্চ সময়', 'সংখ্যা'], rows);
+      };
     };
-    tabs(t => t === 'e' ? entry() : rep()); entry();
+    tabs(t => t === 'p' ? punch() : t === 'd' ? day() : rep()); punch();
   };
-  A.nowT = (d, el) => { const i = $('input', el.closest('.tcell')); i.value = hhmm(); if (i.classList.contains('sin')) $('.sst', el.closest('tr')).value = 'P' };
-  A.addPair = (d, el) => { el.insertAdjacentHTML('beforebegin', pairHtml({}, el.dataset.n = (+el.dataset.n || 0) + 1)) };
+  A.punchEdit = (d) => { const sid = d.sid, date = d.date, s = S.staff.find(x => x.id === sid);
+    col('staffAtt').doc(`${date}_${sid}`).get().then(sn => { const x = sn.exists ? sn.data() : {}; const ts = timesOf(x);
+      modal('পাঞ্চ সংশোধন - ' + (s ? s.name : '') + ' · ' + fmtDate(date), `${SEL('অবস্থা', 'status', [['P', 'উপস্থিত (পাঞ্চ আছে)'], ['A', 'অনুপস্থিত'], ['L', 'ছুটি']], x.status || 'P')}<label class="f"><span>পাঞ্চের সময় (প্রতি লাইনে একটি, ২৪ ঘণ্টা HH:MM বা HH:MM:SS)</span><textarea name="times" rows="6">${ts.join('\n')}</textarea></label>`, async f => {
+        const times = f.times.split('\n').map(z => z.trim()).filter(z => /^\d{1,2}:\d{2}(:\d{2})?$/.test(z)).map(z => { const p = z.split(':'); return String(+p[0]).padStart(2, '0') + ':' + p[1] + ':' + (p[2] || '00') }).sort();
+        save('staffAtt', `${date}_${sid}`, { date, staffId: sid, status: f.status, times: f.status === 'P' ? times : [], inTime: f.status === 'P' && times[0] ? times[0].slice(0, 5) : '', outTime: f.status === 'P' && times.length > 1 ? times[times.length - 1].slice(0, 5) : '' }); setTimeout(() => S.refresh && S.refresh(), 300);
+      }) }) };
+  /* বিনা-ছুটিতে অনুপস্থিত দিন: মাসের (নিয়োগের পর, গতকাল পর্যন্ত) শুক্র বাদে যে দিন পাঞ্চ/ছুটি নেই */
+  window.absentDays = (s, m, recs) => { const n = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(), by = Object.fromEntries((recs || []).filter(x => x.staffId === s.id).map(x => [x.date, x])); let c = 0;
+    for (let i = 1; i <= n; i++) { const d = m + '-' + String(i).padStart(2, '0'); if (d >= today() || isFri(d) || isHol(d) || (s.joinDate && d < s.joinDate)) continue; const x = by[d]; if (x && x.status === 'L') continue; if (x && x.status === 'P' && timesOf(x).length) continue; c++ } return c };
 
   /* ---- ছুটির আবেদন ---- */
   const LS = { pending: '<span class="pill o">অপেক্ষমাণ</span>', approved: '<span class="pill g">অনুমোদিত</span>', rejected: '<span class="pill r">বাতিল</span>' };
@@ -206,8 +251,8 @@
     const [att, lv, nt] = await Promise.all([getAll('staffAtt', ['staffId', '==', sid]), getAll('leaves', ['staffId', '==', sid]), getAll('notices')]);
     const mine = att.filter(a => (a.date || '').startsWith(m)).sort((a, b) => b.date.localeCompare(a.date)), td = att.find(a => a.date === t) || {};
     const c = { P: 0, A: 0, L: 0 }; mine.forEach(a => c[a.status]++);
-    const html = `<div class="cards"><div class="card"><div class="n">${td.inTime ? t12(td.inTime) : '—'}</div><div class="l">আজকের ইন-টাইম</div></div><div class="card"><div class="n">${td.outTime ? t12(td.outTime) : '—'}</div><div class="l">আজকের আউট-টাইম</div></div><div class="card"><div class="n">${bn(c.P)}</div><div class="l">এ মাসে উপস্থিত</div></div><div class="card ${c.A ? 'red' : ''}"><div class="n">${bn(c.A)}</div><div class="l">অনুপস্থিত</div></div><div class="card"><div class="n">${bn(c.L)}</div><div class="l">ছুটি</div></div></div>
-     <div class="panel"><h3>এ মাসের আমার হাজিরা</h3>${TB('tdt', ['তারিখ', 'অবস্থা', 'ইন', 'আউট', 'ঘণ্টা'], mine.map(a => [fmtDate(a.date), ATT_L[a.status] || '', a.inTime ? t12(a.inTime) : '—', a.outTime ? t12(a.outTime) : '—', bn(hoursOf(a.inTime, a.outTime) || '—')]))}</div>
+    const html = `<div class="cards"><div class="card"><div class="n">${bn(timesOf(td).length)}</div><div class="l">আজকের পাঞ্চ</div></div><div class="card"><div class="n">${bn(c.P)}</div><div class="l">এ মাসে উপস্থিত</div></div><div class="card ${c.A ? 'red' : ''}"><div class="n">${bn(c.A)}</div><div class="l">অনুপস্থিত</div></div><div class="card"><div class="n">${bn(c.L)}</div><div class="l">ছুটি</div></div></div>
+     <div class="panel"><h3>এ মাসের আমার হাজিরা</h3>${TB('tdt', ['তারিখ', 'অবস্থা', 'পাঞ্চ সময়'], mine.map(a => [fmtDate(a.date), ATT_L[a.status] || '', timesOf(a).map(t12s).join(', ') || '—']))}</div>
      <div class="panel"><h3>ছুটির আবেদন</h3><div class="mut">অপেক্ষমাণ: ${bn(lv.filter(x => x.status === 'pending').length)}টি · অনুমোদিত: ${bn(lv.filter(x => x.status === 'approved').length)}টি</div><div style="margin-top:8px"><button class="btn pri" data-go="leaves">+ ছুটির আবেদন করুন</button></div></div>
      <div class="panel"><h3>সাম্প্রতিক নোটিশ</h3>${nt.sort((a, b) => (b.date || '').localeCompare(a.date || '')).filter(n => n.audience !== 'শিক্ষার্থী/অভিভাবক').slice(0, 4).map(n => `<div style="margin-bottom:8px"><b>${esc(n.title)}</b> <span class="mut">${fmtDate(n.date)}</span><div style="white-space:pre-line">${esc(n.body)}</div></div>`).join('') || '<span class="mut">কোনো নোটিশ নেই</span>'}</div>`;
     if (append) main().insertAdjacentHTML('beforeend', '<h3 style="margin:16px 0 8px">আমার নিজের হাজিরা (স্টাফ হিসেবে)</h3>' + html); else main().innerHTML = html;
@@ -229,26 +274,21 @@
     const calc = baseSalary(s, cls);
     const carry = pv ? Math.max(0, num(pv.net) + num(pv.carry) - (sumBy(ppays)[s.id] || 0)) : 0;
     const fixedPart = s.salaryType === 'perClass' ? 0 : (s.salaryType === 'mixed' ? num(s.fixedPay) : (s.fixedPay !== undefined && s.fixedPay !== '' ? num(s.fixedPay) : num(s.rate)));
-    const hasSh = shiftsOf(s).length > 0, mySa = PR.sa.filter(x => x.staffId === s.id);
-    const msch = hasSh ? monthSched(s, m) : 0, perMin = hasSh && msch ? fixedPart / msch : 0;
-    const absDays = mySa.filter(x => x.status === 'A' && (hasSh ? shiftsFor(s, x.date).length > 0 : !isFri(x.date)));
-    const absN = absDays.length, autoAbs = hasSh ? Math.round(absDays.reduce((q, x) => q + shiftsFor(s, x.date).reduce((y, r) => y + r[1] - r[0], 0), 0) * perMin) : Math.round(fixedPart / 30 * absN);
-    let lateMin = 0, extraMin = 0, autoLate = 0, autoOt = 0;
-    if (hasSh) { mySa.forEach(x => { const r = window.shiftDay(s, x); if (r) { lateMin += r.deficit; extraMin += r.extra } }); autoLate = Math.round(lateMin * perMin); autoOt = Math.round(extraMin / 60 * (s.otRate === '' || s.otRate == null ? 32 : num(s.otRate))) }
-    return { v, cls, absN, autoAbs, lateMin, extraMin, late: v.late !== undefined ? num(v.late) : autoLate, ot: v.ot !== undefined ? num(v.ot) : autoOt, abs: v.abs !== undefined ? num(v.abs) : autoAbs, base: v.base !== undefined ? num(v.base) : calc, carry, paid: sumBy(pays)[s.id] || 0, mine: pays.filter(p => p.staffId === s.id) };
+    const absN = absentDays(s, m, PR.sa), autoAbs = Math.round(fixedPart / 30 * absN);
+    return { v, cls, absN, autoAbs, ot: num(v.ot), abs: v.abs !== undefined ? num(v.abs) : autoAbs, base: v.base !== undefined ? num(v.base) : calc, carry, paid: sumBy(pays)[s.id] || 0, mine: pays.filter(p => p.staffId === s.id) };
   }
   function drawPay() {
     const { m, sa } = PR; const absd = {}; sa.filter(x => x.status === 'A' && !isFri(x.date)).forEach(x => absd[x.staffId] = (absd[x.staffId] || 0) + 1);
     const rows = S.staff.filter(s => s.status !== 'inactive').map(s => {
       const d = payData(s), inp = (k, val) => `<input type="number" class="pi" data-k="${k}" value="${num(val)}" style="width:90px">`;
-      return `<tr data-sid="${s.id}" data-carry="${d.carry}" data-paid="${d.paid}"><td>${esc(s.name)}<div class="mut" style="font-size:12px">${esc(s.post || '')}</div></td><td>${SAL[s.salaryType] || ''}${s.salaryType === 'perClass' || s.salaryType === 'mixed' ? ' (' + bn(d.cls) + ' ক্লাস)' : ''}${absd[s.id] ? `<div class="mut" style="font-size:12px">ছুটি ছাড়া অনুপস্থিত ${bn(absd[s.id])} দিন</div>` : ''}</td><td>${inp('base', d.base)}</td><td>${inp('ot', d.ot)}${d.extraMin ? `<div class="mut" style="font-size:11px">বাড়তি ${bn(d.extraMin)} মিনিট</div>` : ''}</td><td>${inp('bonus', d.v.bonus)}</td><td>${inp('late', d.late)}${d.lateMin ? `<div class="mut" style="font-size:11px">দেরি/আগে গেছেন ${bn(d.lateMin)} মিনিট (স্বয়ংক্রিয়)</div>` : ''}</td><td>${inp('abs', d.abs)}${d.absN ? `<div class="mut" style="font-size:11px">স্বয়ংক্রিয়: ${bn(d.absN)} দিন অনুপস্থিত। না কাটতে চাইলে ০ দিন</div>` : ''}</td><td>${inp('adv', d.v.adv)}</td><td>${inp('ded', d.v.ded)}</td><td>${d.carry ? money(d.carry) : '—'}</td><td class="pay"><b></b></td><td>${money(d.paid)}</td><td class="rem"><b></b></td><td class="np"><button class="btn sm" data-act="paySave">সেভ</button> <button class="btn sm" data-act="payAdd">💵 পেমেন্ট</button> <button class="btn sm" data-act="slip">স্লিপ</button></td></tr>`;
+      return `<tr data-sid="${s.id}" data-carry="${d.carry}" data-paid="${d.paid}"><td>${esc(s.name)}<div class="mut" style="font-size:12px">${esc(s.post || '')}</div></td><td>${SAL[s.salaryType] || ''}${s.salaryType === 'perClass' || s.salaryType === 'mixed' ? ' (' + bn(d.cls) + ' ক্লাস)' : ''}${absd[s.id] ? `<div class="mut" style="font-size:12px">ছুটি ছাড়া অনুপস্থিত ${bn(absd[s.id])} দিন</div>` : ''}</td><td>${inp('base', d.base)}</td><td>${inp('ot', d.ot)}</td><td>${inp('bonus', d.v.bonus)}</td><td>${inp('abs', d.abs)}${d.absN ? `<div class="mut" style="font-size:11px">স্বয়ংক্রিয়: ${bn(d.absN)} দিন অনুপস্থিত। না কাটতে চাইলে ০ দিন</div>` : ''}</td><td>${inp('adv', d.v.adv)}</td><td>${inp('ded', d.v.ded)}</td><td>${d.carry ? money(d.carry) : '—'}</td><td class="pay"><b></b></td><td>${money(d.paid)}</td><td class="rem"><b></b></td><td class="np"><button class="btn sm" data-act="paySave">সেভ</button> <button class="btn sm" data-act="payAdd">💵 পেমেন্ট</button> <button class="btn sm" data-act="slip">স্লিপ</button></td></tr>`;
     }).join('');
-    $('#pout').innerHTML = TBAR('pt', 'বেতন শিট - ' + monthName(m)) + `<p class="mut">"সেভ" চেপে হিসাব রাখুন, তারপর "পেমেন্ট" দিয়ে এক বা একাধিক কিস্তিতে টাকা দিন। যা বাকি থাকবে তা পরের মাসের শিটে নিজে থেকে যোগ হবে। ছুটি ছাড়া অনুপস্থিত থাকলে ফিক্সড বেতনের (শিডিউল থাকলে মিনিট অনুপাতে, না থাকলে ÷৩০) কর্তন নিজে থেকে বসে; শুক্রবার/অফ-ডেতে কাজ করলে ওভারটাইম; পরে মাফ করতে চাইলে ওই ঘরে ০ লিখে "সেভ" দিন।</p><div class="tw"><table id="pt"><thead><tr><th>নাম</th><th>ধরন</th><th>মূল বেতন</th><th>ওভারটাইম</th><th>বোনাস</th><th>দেরি/আগে যাওয়ার কর্তন</th><th>অনুপস্থিতি কর্তন</th><th>অগ্রিম কর্তন</th><th>অন্য কর্তন</th><th>আগের বাকি</th><th>মোট প্রদেয়</th><th>প্রদত্ত</th><th>বাকি</th><th class="np"></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="10">মোট</td><td id="pt1"></td><td id="pt2"></td><td id="pt3"></td><td class="np"></td></tr></tfoot></table></div>`;
-    const calc = tr => { const g = k => num($(`[data-k=${k}]`, tr).value); const net = g('base') + g('ot') + g('bonus') - g('late') - g('abs') - g('adv') - g('ded'), pay = net + num(tr.dataset.carry), rem = pay - num(tr.dataset.paid); $('.pay b', tr).textContent = money(pay); $('.rem b', tr).textContent = money(rem); return [pay, num(tr.dataset.paid), rem] };
+    $('#pout').innerHTML = TBAR('pt', 'বেতন শিট - ' + monthName(m)) + `<p class="mut">"সেভ" চেপে হিসাব রাখুন, তারপর "পেমেন্ট" দিয়ে এক বা একাধিক কিস্তিতে টাকা দিন। যা বাকি থাকবে তা পরের মাসের শিটে নিজে থেকে যোগ হবে। ছুটি ছাড়া যেসব কর্মদিবসে (শুক্র বাদে) পাঞ্চ নেই, সেগুলোর কর্তন (ফিক্সড বেতন ÷ ৩০ × দিন) নিজে থেকে বসে। ওভারটাইম ও অন্যান্য হিসাব আপনি নিজে ঘরে বসান; পরে মাফ করতে চাইলে ওই ঘরে ০ লিখে "সেভ" দিন।</p><div class="tw"><table id="pt"><thead><tr><th>নাম</th><th>ধরন</th><th>মূল বেতন</th><th>ওভারটাইম</th><th>বোনাস</th><th>অনুপস্থিতি কর্তন</th><th>অগ্রিম কর্তন</th><th>অন্য কর্তন</th><th>আগের বাকি</th><th>মোট প্রদেয়</th><th>প্রদত্ত</th><th>বাকি</th><th class="np"></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="9">মোট</td><td id="pt1"></td><td id="pt2"></td><td id="pt3"></td><td class="np"></td></tr></tfoot></table></div>`;
+    const calc = tr => { const g = k => num($(`[data-k=${k}]`, tr).value); const net = g('base') + g('ot') + g('bonus') - g('abs') - g('adv') - g('ded'), pay = net + num(tr.dataset.carry), rem = pay - num(tr.dataset.paid); $('.pay b', tr).textContent = money(pay); $('.rem b', tr).textContent = money(rem); return [pay, num(tr.dataset.paid), rem] };
     const all = () => { let a = 0, b = 0, c = 0; $$('#pt tbody tr').forEach(tr => { const [x, y, z] = calc(tr); a += x; b += y; c += z }); $('#pt1').textContent = money(a); $('#pt2').textContent = money(b); $('#pt3').textContent = money(c) };
     $('#pt').oninput = all; all();
   }
-  const payVals = tr => { const g = k => num($(`[data-k=${k}]`, tr).value); const r = { month: PR.m, staffId: tr.dataset.sid, base: g('base'), ot: g('ot'), bonus: g('bonus'), late: g('late'), abs: g('abs'), adv: g('adv'), ded: g('ded'), carry: num(tr.dataset.carry) }; r.net = r.base + r.ot + r.bonus - r.late - r.abs - r.adv - r.ded; return r };
+  const payVals = tr => { const g = k => num($(`[data-k=${k}]`, tr).value); const r = { month: PR.m, staffId: tr.dataset.sid, base: g('base'), ot: g('ot'), bonus: g('bonus'), abs: g('abs'), adv: g('adv'), ded: g('ded'), carry: num(tr.dataset.carry) }; r.net = r.base + r.ot + r.bonus - r.abs - r.adv - r.ded; return r };
   A.paySave = (d, el) => { const r = payVals(el.closest('tr')); save('payroll', `${r.month}_${r.staffId}`, r); const i = PR.saved.findIndex(x => x.staffId === r.staffId); if (i >= 0) PR.saved[i] = { ...PR.saved[i], ...r }; else PR.saved.push(r); toast('বেতন সেভ হয়েছে') };
   A.payAdd = (d, el) => {
     const tr = el.closest('tr'), r = payVals(tr), sid = r.staffId, due = r.net + r.carry - num(tr.dataset.paid); A.paySave(d, el);
@@ -258,7 +298,7 @@
   };
   A.slip = (d, el) => {
     const tr = el.closest('tr'), r = payVals(tr), s = byId(S.staff, r.staffId), mine = PR.pays.filter(p => p.staffId === r.staffId).sort((a, b) => a.date.localeCompare(b.date)), paid = mine.reduce((a, p) => a + num(p.amount), 0);
-    printHtml(centerHead('বেতন পে-স্লিপ - ' + monthName(r.month)) + `<div class="slip"><p>নাম: <b>${esc(s.name)}</b> · পদবি: ${esc(s.post || '')} · বিষয়: ${esc(s.subject || '')}</p><table style="width:100%"><tr><td>মূল বেতন</td><td>${money(r.base)}</td></tr><tr><td>ওভারটাইম</td><td>${money(r.ot)}</td></tr><tr><td>বোনাস</td><td>${money(r.bonus)}</td></tr><tr><td>দেরি/আগে যাওয়ার কর্তন</td><td>− ${money(r.late)}</td></tr><tr><td>ছুটি ছাড়া অনুপস্থিতির কর্তন</td><td>− ${money(r.abs)}</td></tr><tr><td>অগ্রিম কর্তন</td><td>− ${money(r.adv)}</td></tr><tr><td>অন্যান্য কর্তন</td><td>− ${money(r.ded)}</td></tr><tr><td>এ মাসের নিট</td><td>${money(r.net)}</td></tr><tr><td>আগের মাসের বাকি</td><td>+ ${money(r.carry)}</td></tr><tr><th>মোট প্রদেয়</th><th>${money(r.net + r.carry)}</th></tr>${mine.map(p => `<tr><td>পরিশোধ (${fmtDate(p.date)}) ${esc(p.note || '')}</td><td>− ${money(p.amount)}</td></tr>`).join('')}<tr><th>বাকি</th><th>${money(r.net + r.carry - paid)}</th></tr></table>${sigBlock('গ্রহীতার স্বাক্ষর', 'অনুমোদনকারী')}</div>`);
+    printHtml(centerHead('বেতন পে-স্লিপ - ' + monthName(r.month)) + `<div class="slip"><p>নাম: <b>${esc(s.name)}</b> · পদবি: ${esc(s.post || '')} · বিষয়: ${esc(s.subject || '')}</p><table style="width:100%"><tr><td>মূল বেতন</td><td>${money(r.base)}</td></tr><tr><td>ওভারটাইম</td><td>${money(r.ot)}</td></tr><tr><td>বোনাস</td><td>${money(r.bonus)}</td></tr><tr><td>ছুটি ছাড়া অনুপস্থিতির কর্তন</td><td>− ${money(r.abs)}</td></tr><tr><td>অগ্রিম কর্তন</td><td>− ${money(r.adv)}</td></tr><tr><td>অন্যান্য কর্তন</td><td>− ${money(r.ded)}</td></tr><tr><td>এ মাসের নিট</td><td>${money(r.net)}</td></tr><tr><td>আগের মাসের বাকি</td><td>+ ${money(r.carry)}</td></tr><tr><th>মোট প্রদেয়</th><th>${money(r.net + r.carry)}</th></tr>${mine.map(p => `<tr><td>পরিশোধ (${fmtDate(p.date)}) ${esc(p.note || '')}</td><td>− ${money(p.amount)}</td></tr>`).join('')}<tr><th>বাকি</th><th>${money(r.net + r.carry - paid)}</th></tr></table>${sigBlock('গ্রহীতার স্বাক্ষর', 'অনুমোদনকারী')}</div>`);
   };
 
   window.t12 = window.t12 || (t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return bn(((h + 11) % 12) + 1) + ':' + bn(String(m).padStart(2, '0')) + (h >= 12 ? ' PM' : ' AM') });

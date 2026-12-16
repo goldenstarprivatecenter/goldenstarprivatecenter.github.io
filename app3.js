@@ -79,7 +79,7 @@
   const addM = (m, k) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` };
   const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return tzDate(d) };
   const NAMES = ['আব্দুল্লাহ আল মামুন', 'ফাতিমা আক্তার', 'রাকিব হাসান', 'সুমাইয়া ইসলাম', 'তানভীর আহমেদ', 'নুসরাত জাহান', 'মেহেদী হাসান', 'ইফফাত আরা', 'সাকিবুল ইসলাম', 'রুমানা পারভীন', 'ফয়সাল আহমেদ', 'তাসনিম সুলতানা', 'জাহিদ হোসেন', 'মরিয়ম আক্তার', 'আরিফুল ইসলাম', 'শারমিন আক্তার', 'নাঈম উদ্দিন', 'জান্নাতুল ফেরদৌস', 'শাহরিয়ার কবির', 'লাবণ্য রহমান', 'ইমরান হোসেন', 'তাহমিনা খাতুন', 'রিফাত হাসান', 'সাদিয়া আফরিন', 'মাহফুজ আলম', 'নাজমা বেগম', 'হাসান মাহমুদ', 'আয়েশা সিদ্দিকা', 'কামরুল ইসলাম', 'ফারজানা ইয়াসমিন'];
-  const DEMO_COLLS = ['students', 'batches', 'staff', 'attendance', 'ledger', 'expenses', 'exams', 'marks', 'results', 'notices', 'workRecords', 'staffAtt', 'payroll', 'sp', 'salaryPayments', 'leaves', 'users', 'loginMap', 'cashbook'];
+  const DEMO_COLLS = ['students', 'batches', 'staff', 'attendance', 'ledger', 'expenses', 'incomes', 'holidays', 'exams', 'marks', 'results', 'notices', 'workRecords', 'staffAtt', 'payroll', 'sp', 'salaryPayments', 'leaves', 'users', 'loginMap', 'cashbook'];
 
   A.seedDemo = async () => {
     if (!has('admin')) return;
@@ -94,7 +94,7 @@
     const staff = [
       ['t1', 'মোঃ রফিকুল ইসলাম', 'সিনিয়র শিক্ষক', 'fixed', 12000, 0], ['t2', 'সাবিনা ইয়াসমিন', 'শিক্ষক', 'perClass', 0, 500],
       ['t3', 'আনিসুর রহমান', 'শিক্ষক', 'mixed', 5000, 200], ['t4', 'কামাল হোসেন', 'অফিস সহকারী', 'fixed', 8000, 0]
-    ].map(([k, name, post, salaryType, fixedPay, rate]) => dm('demo_' + k, { name, post, salaryType, fixedPay, rate, ...(k === 't1' ? { shifts: ['08:00-11:00', '14:00-16:00', '18:00-20:00'] } : {}), ...(k === 't3' ? { shifts: ['শনি,সোম,বুধ 14:00-16:00'] } : {}), role: 'teacher', phone: '0100000000' + k.slice(1), joinDate: daysAgo(400), status: 'active' }));
+    ].map(([k, name, post, salaryType, fixedPay, rate]) => dm('demo_' + k, { name, post, salaryType, fixedPay, rate, role: 'teacher', phone: '0100000000' + k.slice(1), joinDate: daysAgo(400), status: 'active' }));
     const bt = [
       ['b1', 'নবম শ্রেণি - বিজ্ঞান', 'নবম', 1500, 'শুক্রবার', 'সকাল ১০:৪০টা - ০১:০০টা পর্যন্ত'],
       ['b2', 'দশম শ্রেণি - গণিত', 'দশম', 1800, 'শুক্রবার', 'বিকাল ০৪:০০টা - ০৬:০০টা পর্যন্ত'],
@@ -132,6 +132,8 @@
     const ex = [['বাড়িভাড়া', 15000, 'বাড়িওয়ালা', 0], ['ইউটিলিটি বিল', 2200, 'বিদ্যুৎ অফিস', 0], ['প্রিন্টিং ও স্টেশনারি', 1800, 'প্রেস', 0], ['মার্কেটিং', 3000, 'লিফলেট', 0], ['বাড়িভাড়া', 15000, 'বাড়িওয়ালা', -1], ['প্রিন্টিং ও স্টেশনারি', 1400, 'প্রেস', -1]];
     const exRows = ex.map(([category, amount, payee, k], i) => { const month = addM(m0, k); const day = k === 0 ? Math.max(1, Math.min(todayDay, 3 + i)) : 5 + i; return dm('demo_x' + i, { date: `${month}-${String(day).padStart(2, '0')}`, category, amount, payee, note: 'ডেমো খরচ', voucherNo: 'DV-0' + (i + 1) }) });
     saveMany('expenses', exRows, 'ডেমো');
+    saveMany('incomes', [dm('demo_i1', { date: today(), category: 'পুরাতন সামগ্রী বিক্রয়', amount: 1500, payee: 'পুরাতন বেঞ্চ বিক্রি', note: '', receiptNo: 'I-DEMO1' }), dm('demo_i2', { date: daysAgo(1), category: 'বকেয়া আদায় (বাইরের)', amount: 3000, payee: 'আজিজ সাহেব', note: 'পুরাতন পাওনা', receiptNo: 'I-DEMO2' }), dm('demo_i3', { date: daysAgo(2), category: 'ঋণ গ্রহণ (লোন)', amount: 20000, payee: 'বন্ধু', note: 'ঋণ', loan: true, receiptNo: 'I-DEMO3' })], 'ডেমো');
+    saveMany('holidays', [dm('demo_h1', { date: daysAgo(10), reason: 'ডেমো ছুটি' })], 'ডেমো');
 
     // পরীক্ষা, নম্বর, রেজাল্ট
     const subjects = [['বাংলা', 100], ['ইংরেজি', 100], ['গণিত', 100], ['বাংলাদেশ ও বিশ্বপরিচয়', 100], ['বিজ্ঞান', 100], ['ইসলাম ও নৈতিক শিক্ষা', 100], ['ড্রয়িং ও কম্পিউটার', 50]].map(([name, full]) => ({ name, full, pass: Math.ceil(full * .33) }));
@@ -149,7 +151,11 @@
     saveMany('notices', [dm('demo_n1', { title: 'নতুন ব্যাচ শুরু (ডেমো)', body: 'আগামী সপ্তাহ থেকে নতুন ব্যাচের ক্লাস শুরু হবে।', audience: 'সবাই', date: t0 }), dm('demo_n2', { title: 'মডেল টেস্টের নির্দেশনা (ডেমো)', body: 'পরীক্ষার্থীরা অ্যাডমিট কার্ড সাথে আনবে।', audience: 'শিক্ষার্থী/অভিভাবক', date: daysAgo(1) })], 'ডেমো');
     const wr = []; for (let d = 0; d < Math.min(todayDay, 10); d++) { wr.push(dm(`demo_w_a${d}`, { staffId: 'demo_t2', date: daysAgo(d), classes: R(1, 2), note: 'গণিত' })) }
     saveMany('workRecords', wr, 'ডেমো');
-    const sa = []; for (let d = 0; d < 5; d++) ['demo_t1', 'demo_t2', 'demo_t3', 'demo_t4'].forEach(t => sa.push(dm(`${daysAgo(d)}_${t}`, { date: daysAgo(d), staffId: t, status: (t === 'demo_t3' && (d === 1 || d === 2)) ? 'A' : (t === 'demo_t3' ? 'P' : rnd() < .93 ? 'P' : 'A'), inTime: '09:' + String(R(0, 40)).padStart(2, '0'), outTime: '17:' + String(R(0, 50)).padStart(2, '0'), ...(t === 'demo_t3' ? (() => { const dw = new Date(daysAgo(d) + 'T00:00:00').getDay(); return [6, 1, 3].includes(dw) ? { punches: [{ i: '14:00', o: '16:00' }], inTime: '14:00', outTime: '16:00' } : { punches: [], inTime: '', outTime: '' } })() : {}), ...(t === 'demo_t1' ? { status: 'P', punches: [{ i: '08:00', o: '11:00' }, { i: '14:20', o: '16:00' }, { i: '18:00', o: '21:00' }], inTime: '08:00', outTime: '21:00' } : {}) })));
+    const sa = []; const rt = (h, mi) => String(h).padStart(2, '0') + ':' + String(mi + R(0, 9)).padStart(2, '0') + ':' + String(R(0, 59)).padStart(2, '0');
+    for (let d = 0; d < Math.min(todayDay, 20); d++) { const dt = daysAgo(d), fr = new Date(dt + 'T00:00:00').getDay() === 5; ['demo_t1', 'demo_t2', 'demo_t3', 'demo_t4'].forEach(t => {
+      if (fr || (t === 'demo_t3' && (d === 1 || d === 2)) || (t === 'demo_t2' && d === 4)) return;
+      const times = t === 'demo_t1' ? [rt(8, 0), rt(11, 0), rt(14, 0), rt(16, 0), rt(18, 0), rt(20, 0)] : [rt(8, 0), rt(13, 0)]; if (d === 0 && t === 'demo_t2') times.pop();
+      sa.push(dm(`${dt}_${t}`, { date: dt, staffId: t, status: 'P', times, inTime: times[0].slice(0, 5), outTime: times.length > 1 ? times[times.length - 1].slice(0, 5) : '' })) }) }
     saveMany('staffAtt', sa, 'ডেমো');
     saveMany('salaryPayments', [dm('demo_sp1', { staffId: 'demo_t1', month: m0, date: t0, amount: 6000, note: 'প্রথম কিস্তি', by: 'ডেমো' }), dm('demo_sp2', { staffId: 'demo_t1', month: m0, date: t0, amount: 3000, note: 'দ্বিতীয় কিস্তি', by: 'ডেমো' })], 'ডেমো');
     saveMany('leaves', [dm('demo_lv1', { staffId: 'demo_t2', staffName: 'সাবিনা ইয়াসমিন', from: daysAgo(-3), to: daysAgo(-2), reason: 'পারিবারিক কাজ', substitute: 'আনিসুর রহমান', status: 'pending', ts: new Date().toISOString() })], 'ডেমো');
@@ -203,7 +209,7 @@
     toast('মুছে ফেলা হচ্ছে… অপেক্ষা করুন'); let n = 0;
     const wipeCol = async c => { n += await delQuery(col(c)) };
     try {
-      const cols = ['students', 'sp', 'attendance', 'ledger', 'expenses', 'payroll', 'salaryPayments', 'workRecords', 'staffAtt', 'leaves', 'exams', 'marks', 'results', 'notices', 'smsLog', 'cashbook'];
+      const cols = ['students', 'sp', 'attendance', 'ledger', 'expenses', 'incomes', 'holidays', 'payroll', 'salaryPayments', 'workRecords', 'staffAtt', 'leaves', 'exams', 'marks', 'results', 'notices', 'smsLog', 'cashbook'];
       if (delBatches) cols.push('batches');
       for (const c of cols) await wipeCol(c);
       /* লগইন: শিক্ষার্থী (ও ঐচ্ছিক স্টাফ) ইউজার মুছি; একই আইডি আবার বানাতে loginMap-এর ভার্সন এক ধাপ বাড়াই */

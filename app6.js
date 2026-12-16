@@ -7,10 +7,10 @@
   MENU.forEach(m => { m[3] = m[3].filter(r => r !== 'operator' || keepOp.includes(m[0])); if (keepOp.includes(m[0]) && !m[3].includes('operator')) m[3].push('operator') });
   ['dashboard', 'leaves', 'notices', 'batches'].forEach(id => { const m = MENU.find(x => x[0] === id); if (m && !m[3].includes('staff')) m[3].push('staff') });
   const ei = MENU.findIndex(m => m[0] === 'expenses');
-  MENU.splice(ei + 1, 0, ['cashbook', '📒', 'ক্যাশবুক / লেজার', ['admin', 'manager', 'accountant']]);
+  MENU.splice(ei + 2, 0, ['cashbook', '📒', 'ক্যাশবুক / লেজার', ['admin', 'manager', 'accountant']]);
   const mi = MENU.findIndex(m => m[0] === 'me');
   MENU.splice(mi + 1, 0, ['myroutine', '📚', 'ক্লাস রুটিন', ['student']], ['myatt', '✅', 'আমার হাজিরা', ['student']], ['myres', '🏆', 'ফলাফল', ['student']], ['myfee', '💰', 'ফি লেজার', ['student']]);
-  ['salaryPayments', 'leaves', 'cashbook'].forEach(c => { if (!BK.includes(c)) BK.push(c) });
+  ['salaryPayments', 'leaves', 'cashbook', 'incomes', 'holidays'].forEach(c => { if (!BK.includes(c)) BK.push(c) });
   const ORDf = n => (window.ORD ? window.ORD(n) : bn(n));
   const pad = n => String(n).padStart(2, '0');
   const monthEnd = m => { const [y, mo] = m.split('-').map(Number); return `${m}-${pad(new Date(y, mo, 0).getDate())}` };
@@ -22,9 +22,10 @@
   async function cbData(m) {
     const op = await col('cashbook').doc('open').get().then(x => x.exists ? x.data() : {}).catch(() => ({}));
     const from = op.from || '2000-01-01', end = monthEnd(m);
-    const [led, exp, sal, cls] = await Promise.all([getRange('ledger', from, end), getRange('expenses', from, end), getRange('salaryPayments', from, end), getAll('cashbook')]);
+    const [led, exp, sal, cls, inc] = await Promise.all([getRange('ledger', from, end), getRange('expenses', from, end), getRange('salaryPayments', from, end), getAll('cashbook'), getRange('incomes', from, end)]);
     const E = [];
     led.filter(r => r.type === 'payment' && num(r.amount) > 0).forEach(r => E.push({ src: 'ledger', id: r.id, date: r.date, kind: 'in', amount: num(r.amount), title: `${stu(r.studentId).name} · ${r.head || 'ফি'}${r.month ? ' (' + monthName(r.month) + ')' : ''}`, ref: r.receiptNo || '', note: r.note || '' }));
+    inc.forEach(r => E.push({ src: 'incomes', id: r.id, date: r.date, kind: 'in', amount: num(r.amount), title: `${r.category || 'অন্যান্য আয়'}${r.payee ? ' · ' + r.payee : ''}${r.note ? ' - ' + r.note : ''}`, ref: r.receiptNo || '', note: r.note || '' }));
     exp.forEach(r => E.push({ src: 'expenses', id: r.id, date: r.date, kind: 'out', amount: num(r.amount), title: `${r.category || 'খরচ'}${r.payee ? ' · ' + r.payee : ''}${r.note ? ' - ' + r.note : ''}`, ref: r.voucherNo || '', note: r.note || '' }));
     sal.forEach(r => E.push({ src: 'salaryPayments', id: r.id, date: r.date, kind: 'sal', amount: num(r.amount), title: `বেতন · ${staffName(r.staffId)} (${r.month ? monthName(r.month) : ''})`, ref: r.note || '', note: r.note || '' }));
     E.sort((a, b) => a.date.localeCompare(b.date) || (a.src > b.src ? 1 : -1));
@@ -170,9 +171,9 @@
   P.audit = async () => { await _au(); const b = $('[data-act=backup]'); if (b) b.insertAdjacentHTML('afterend', ' <button class="btn" data-act="backupPdf">🖨 PDF রিপোর্ট (প্রিন্ট → "Save as PDF")</button>') };
   A.backupPdf = async () => {
     toast('রিপোর্ট তৈরি হচ্ছে…');
-    const [led, exp, sal] = await Promise.all([getAll('ledger'), getAll('expenses'), getAll('salaryPayments')]); const fm = finMap(led);
+    const [led, exp, sal, inc] = await Promise.all([getAll('ledger'), getAll('expenses'), getAll('salaryPayments'), getAll('incomes')]); const fm = finMap(led);
     const mon = {}, day = {}; const add = (d, k, v) => { const m = (d || '').slice(0, 7); (mon[m] = mon[m] || { in: 0, out: 0, sal: 0 })[k] += v; (day[d] = day[d] || { in: 0, out: 0, sal: 0 })[k] += v };
-    led.filter(r => r.type === 'payment').forEach(r => add(r.date, 'in', num(r.amount))); exp.forEach(r => add(r.date, 'out', num(r.amount))); sal.forEach(r => add(r.date, 'sal', num(r.amount)));
+    led.filter(r => r.type === 'payment').forEach(r => add(r.date, 'in', num(r.amount))); exp.forEach(r => add(r.date, 'out', num(r.amount))); inc.forEach(r => add(r.date, 'in', num(r.amount))); sal.forEach(r => add(r.date, 'sal', num(r.amount)));
     const tot = Object.values(mon).reduce((a, x) => ({ in: a.in + x.in, out: a.out + x.out, sal: a.sal + x.sal }), { in: 0, out: 0, sal: 0 });
     const tb = (heads, rows) => `<table class="rs"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     const css = '<style>@page{size:A4 portrait;margin:10mm}.rs{border-collapse:collapse;width:100%;font-size:10px}.rs th,.rs td{border:1px solid #000;padding:2px 4px;text-align:left}.rs th{background:#eee}h3{margin:10px 0 4px}</style>';
