@@ -93,7 +93,7 @@
   window.__usersBase = async () => {
     const u = await getAll('users'); S._us = u;
     main().innerHTML = `<div class="bar"><button class="btn pri" data-act="newUser">+ এডমিন / ম্যানেজার ইউজার</button><button class="btn" data-act="newAttDev">📱 হাজিরা মোবাইল ইউজার</button></div><p class="mut">শিক্ষার্থী ও শিক্ষক/স্টাফ যোগ করলে তার লগইন নিজে থেকেই তৈরি হয়। শিক্ষার্থীর আইডি = লগইন আইডি। শিক্ষক/স্টাফের মোবাইল নম্বর = লগইন আইডি।</p>` +
-      TBAR('ut', 'ইউজার তালিকা') + TB('ut', ['নাম', 'লগইন আইডি', 'রোল', 'সংযুক্ত', 'অবস্থা', '~'], u.map(x => [esc(x.name), esc(loginOf(x)), ROLES[x.role] || x.role, x.studentId ? 'শিক্ষার্থী' : x.staffId ? 'স্টাফ/শিক্ষক' : '-', (x.active === false ? '<span class="pill r">বন্ধ</span>' : '<span class="pill g">সক্রিয়</span>') + (x.mustChange ? ' <span class="pill o">পাসওয়ার্ড বদলায়নি</span>' : ''), `~<button class="btn sm" data-act="editUser" data-id="${x.id}">এডিট</button> <button class="btn sm" data-act="resetPw" data-id="${x.id}">🔑 রিসেট</button>`]));
+      TBAR('ut', 'ইউজার তালিকা') + TB('ut', ['নাম', 'লগইন আইডি', 'রোল', 'সংযুক্ত', 'অবস্থা', '~'], u.map(x => [esc(x.name), esc(loginOf(x)), ROLES[x.role] || x.role, x.studentId ? 'শিক্ষার্থী' : x.staffId ? 'স্টাফ/শিক্ষক' : '-', (x.active === false ? '<span class="pill r">বন্ধ</span>' : '<span class="pill g">সক্রিয়</span>') + (x.mustChange ? ' <span class="pill o">পাসওয়ার্ড বদলায়নি</span>' : ''), `~<button class="btn sm" data-act="editUser" data-id="${x.id}">এডিট</button> <button class="btn sm" data-act="resetPw" data-id="${x.id}">🔑 রিসেট</button>${x.id === S.user.uid ? '' : ` <button class="btn sm red" data-act="delUser" data-id="${x.id}">✕ মুছুন</button>`}`]));
   };
   const roleOpts = () => [['admin', 'এডমিন'], ['manager', 'ম্যানেজার']];
   A.newUser = () => modal('নতুন ইউজার', `${F('নাম *', 'name', '', 'text', 'required')}${F('লগইন আইডি * (ইংরেজি/সংখ্যা)', 'login', '', 'text', 'required')}${SEL('রোল', 'role', roleOpts(), 'manager')}`, async d => {
@@ -111,6 +111,15 @@
     const c = await createLogin({ loginId: loginOf(u), name: u.name, role: u.role, studentId: u.studentId || '', staffId: u.staffId || '', ver: (u.ver || 1) + 1, active: u.active !== false });
     await col('users').doc(uid).delete(); audit('পাসওয়ার্ড রিসেট', 'users', c.uid, loginOf(u)); return c;
   }
+  A.delUser = async d => {
+    const u = S._us.find(y => y.id === d.id); if (!u || d.id === S.user.uid) return;
+    if (!confirm(`"${u.name}" (${loginOf(u)}) ইউজারটি মুছবেন? এর লগইন বন্ধ হয়ে যাবে। শিক্ষার্থী/স্টাফের তথ্য মুছবে না।`)) return;
+    try {
+      await col('users').doc(d.id).delete();
+      if (u.loginId) await col('loginMap').doc(u.loginId).set({ v: (u.ver || 1) + 1 }).catch(() => { });
+      audit('ইউজার মুছেছেন', 'users', d.id, u.name); toast('ইউজার মুছে গেছে'); P.users();
+    } catch (e) { toast('মুছতে সমস্যা: ' + e.message, 1) }
+  };
   A.resetPw = async d => { const u = S._us.find(y => y.id === d.id); if (!u || !confirm(`${u.name} এর পাসওয়ার্ড রিসেট করবেন? নতুন পাসওয়ার্ড তৈরি হবে এবং আগেরটি আর কাজ করবে না।`)) return; const c = await resetLogin(u, d.id); if (c) { showCreds([c]); setTimeout(() => P.users(), 500) } };
   A.bulkLogins = async () => {
     const us = await getAll('users'); const hasS = new Set(us.map(x => x.studentId).filter(Boolean)), hasF = new Set(us.map(x => x.staffId).filter(Boolean));
