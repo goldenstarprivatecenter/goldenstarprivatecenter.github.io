@@ -77,7 +77,7 @@ function printHtml(html, name) {
 }
 function centerHead(sub) {
   const s = S.settings || {};
-  return `<div class="ph">${s.logo ? `<img src="${s.logo}">` : ''}<b>${esc(s.name || 'কোচিং সেন্টার')}</b><div style="font-size:12px">${esc(s.address || '')} ${s.phone ? '· মোবাইল: ' + esc(s.phone) : ''}</div>${sub ? `<div style="font-size:16px;font-weight:600;margin-top:4px">${sub}</div>` : ''}</div>`;
+  return `<div class="ph">${s.logo ? `<img src="${s.logo}">` : ''}<b>${esc(s.name || 'কোচিং সেন্টার')}</b>${s.slogan ? `<div style="font-size:12px">“${esc(s.slogan)}”</div>` : ''}<div style="font-size:12px">${esc(s.address || '')} ${s.phone ? '· মোবাইল: ' + esc(s.phone) : ''}</div>${sub ? `<div style="font-size:16px;font-weight:600;margin-top:4px">${sub}</div>` : ''}</div>`;
 }
 const sigBlock = (l1 = 'গ্রহীতার স্বাক্ষর', l2 = 'অধ্যক্ষ / পরিচালক') => `<div class="sig"><div>${l1}</div><div>${S.settings.sign ? `<img src="${S.settings.sign}">` : ''}${l2}${S.settings.director ? '<br>' + esc(S.settings.director) : ''}</div></div>`;
 function printTable(id, name) {
@@ -386,7 +386,7 @@ function routineHtml(b, compact) {
   const counts = DAYS_FULL.filter(d => !(days[d] || {}).off).map(d => Math.max(1, ((days[d] || {}).cells || []).length));
   let N = counts.reduce((a, c) => a * c / gcd(a, c), 1); if (!isFinite(N) || N > 60) N = Math.max(1, ...counts);
   const T = 1 + N, ls = Math.max(1, Math.ceil(T / 2)), rs = Math.max(1, T - ls);
-  const head = compact ? '' : `<div class="ph">${st.logo ? `<img src="${st.logo}" style="height:60px;float:left">` : ''}<b style="font-size:26px">${esc(st.name || '')}</b><div>${esc(st.address || '')}</div><div style="font-weight:600">${st.director ? 'পরিচালকঃ ' + esc(st.director) : ''}${st.phone ? ' , ' + st.phone : ''}</div></div>`;
+  const head = compact ? '' : `<div class="ph">${st.logo ? `<img src="${st.logo}" style="height:60px;float:left">` : ''}<b style="font-size:26px">${esc(st.name || '')}</b>${st.slogan ? `<div style="font-size:13px">“${esc(st.slogan)}”</div>` : ''}<div>${esc(st.address || '')}</div><div style="font-weight:600">${st.director ? 'পরিচালকঃ ' + esc(st.director) : ''}${st.phone ? ' , ' + st.phone : ''}</div></div>`;
   const rows = DAYS_FULL.map(dn => { const x = days[dn] || {}; if (x.off) return `<tr><td>${dn}</td><td colspan="${N}">ছুটি</td></tr>`; const c = (x.cells || []); if (!c.length) return `<tr><td>${dn}</td><td colspan="${N}"></td></tr>`; return `<tr><td>${dn}</td>${c.map(t => `<td colspan="${N / c.length}">${esc(t)}</td>`).join('')}</tr>` }).join('');
   return `${head}<table class="rt"><tr><td colspan="${ls}" style="font-size:16px">এই রুটিন ${fmtDate(r.from)} ইং<br>হতে কার্যকর হবে।</td><td colspan="${rs}" style="font-size:16px"><b>ক্লাস রুটিন</b><br>শ্রেণিঃ- ${esc(b.name)}</td></tr><tr><td>দিন/সময়</td><td colspan="${N}"><b>${esc(r.time || '')}</b></td></tr>${rows}</table>${r.note ? `<div class="rnote" style="margin-top:4px;font-size:${compact ? 12 : 14}px;white-space:pre-line">${esc(r.note)}</div>` : ''}`;
 }
