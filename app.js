@@ -193,7 +193,7 @@ const MENU = [
   ['me', '👤', 'আমার তথ্য', ['student']],
   ['students', '🎓', 'শিক্ষার্থী', ['admin', 'accountant', 'operator', 'teacher']],
   ['batches', '📚', 'ব্যাচ ও রুটিন', ['admin', 'accountant', 'operator', 'teacher']],
-  ['attendance', '✅', 'হাজিরা', ['admin', 'operator', 'teacher']],
+  ['attendance', '✅', 'শিক্ষার্থী হাজিরা', ['admin', 'operator', 'teacher']],
   ['fees', '💰', 'ফি কালেকশন', ['admin', 'accountant', 'operator']],
   ['dues', '📋', 'বকেয়া ও রিমাইন্ডার', ['admin', 'accountant', 'operator']],
   ['expenses', '🧾', 'আয়-ব্যয় ও ভাউচার', ['admin', 'accountant']],
@@ -201,7 +201,7 @@ const MENU = [
   ['finreport', '📊', 'আর্থিক রিপোর্ট', ['admin', 'accountant']],
   ['staff', '👨‍🏫', 'শিক্ষক / স্টাফ', ['admin']],
   ['payroll', '💵', 'বেতন / পে-রোল', ['admin', 'accountant']],
-  ['staffatt', '🕘', 'স্টাফ হাজিরা ও ছুটি', ['admin']],
+  ['staffatt', '🕘', 'স্টাফ হাজিরা', ['admin']],
   ['holidays', '🏖', 'কোচিং ছুটি', ['admin']],
   ['exams', '📝', 'পরীক্ষা', ['admin', 'operator', 'teacher']],
   ['marks', '✍️', 'নম্বর এন্ট্রি', ['admin', 'teacher']],
@@ -334,9 +334,9 @@ P.students = () => {
     const q = $('#sq').value.trim().toLowerCase(), b = $('#sb').value, st = $('#ss').value;
     const list = S.students.filter(s => (!b || s.batchId === b) && (!st || (s.status || 'active') === st) && (!q || [s.name, s.stdId, lim ? '' : s.guardianPhone, lim ? '' : s.phone].join(' ').toLowerCase().includes(q))).sort((x, y) => (x.batchId || '').localeCompare(y.batchId || '') || byRoll(x, y));
     S._shown = list; $('#scount').textContent = 'মোট: ' + bn(list.length) + ' জন';
-    $('#stbl').innerHTML = lim ? TB('stt', ['আইডি', 'নাম', 'ব্যাচ', 'রোল'], list.map(s => [s.stdId, esc(s.name), esc(batchName(s.batchId)), bn(s.roll || '')]))
-      : TBAR('stt', 'শিক্ষার্থী তালিকা') + TB('stt', ['~ছবি', 'আইডি', 'নাম', 'ব্যাচ', 'রোল', 'অভিভাবকের মোবাইল', 'অবস্থা', '~'],
-        list.map(s => ['~' + photoImg(s), s.stdId, esc(s.name), esc(batchName(s.batchId)), bn(s.roll || ''), s.guardianPhone || '', (s.status || 'active') === 'active' ? '<span class="pill g">সক্রিয়</span>' : '<span class="pill">নিষ্ক্রিয়</span>',
+    $('#stbl').innerHTML = lim ? TB('stt', ['আইডি', 'নাম', 'শ্রেণি', 'ব্যাচ', 'রোল'], list.map(s => [s.stdId, esc(s.name), ORDN[s.grade] ? ORDN[s.grade] + ' শ্রেণি' : esc(s.grade || ''), esc(batchName(s.batchId)), bn(s.roll || '')]))
+      : TBAR('stt', 'শিক্ষার্থী তালিকা') + TB('stt', ['~ছবি', 'আইডি', 'নাম', 'শ্রেণি', 'ব্যাচ', 'রোল', 'অভিভাবকের মোবাইল', 'অবস্থা', '~'],
+        list.map(s => ['~' + photoImg(s), s.stdId, esc(s.name), ORDN[s.grade] ? ORDN[s.grade] + ' শ্রেণি' : esc(s.grade || ''), esc(batchName(s.batchId)), bn(s.roll || ''), s.guardianPhone || '', (s.status || 'active') === 'active' ? '<span class="pill g">সক্রিয়</span>' : '<span class="pill">নিষ্ক্রিয়</span>',
           `~<button class="btn sm" data-act="viewStudent" data-id="${s.id}">প্রোফাইল</button> ${has('admin', 'operator') ? `<button class="btn sm" data-act="editStudent" data-id="${s.id}">এডিট</button>` : ''} <button class="btn sm" data-act="idCard" data-id="${s.id}">🪪</button>${has('admin') ? ` <button class="btn sm red" data-act="delStudent" data-id="${s.id}">✕</button>` : ''}`]));
   };
   ['sq', 'sb', 'ss'].forEach(i => $('#' + i).oninput = draw); draw(); S.refresh = draw;

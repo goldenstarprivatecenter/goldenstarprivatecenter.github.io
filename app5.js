@@ -14,7 +14,7 @@
      মডেলটেস্টে "৪র্থ শ্রেণির অর্ধ-বার্ষিক পরীক্ষার ফলাফল" (পরীক্ষার নাম দিলে সেটাই বসে) */
   window.exTitle = e => exTitle(e);
   const exTitle = e => {
-    const b = byId(S.batches, e.batchId) || {}; let cls = String(b.name || '').replace(/\s*[(（].*$/, '').trim(); if (cls && !/শ্রেণি/.test(cls)) cls += ' শ্রেণির'; else if (cls) cls = cls.replace(/শ্রেণি$/, 'শ্রেণির');
+    const b = byId(S.batches, e.batchId) || {}; let cls = (e.grade && ORDN[e.grade]) ? ORDN[e.grade] + ' শ্রেণির' : '';
     const sh = String(b.shift || '').replace(/\s*(শাখা|শিফট|ব্যাচ)\s*$/, '').trim(), tl = typeLabel(e), given = e.autoName ? '' : String(e.name || '').trim();
     const isModel = e.type === 'halfmodel' || e.type === 'annualmodel' || e.type === 'model' || e.type === 'annual';
     let mid;
@@ -27,11 +27,11 @@
   examForm = function (e = {}) {
     if (!canMake()) return toast('পরীক্ষা তৈরির অনুমতি নেই', 1);
     const subs = (e.subjects || []).map(s => `${s.name},${s.full}`).join('\n');
-    modal(e.id ? 'পরীক্ষা সম্পাদনা' : 'নতুন পরীক্ষা', `<div class="grid">${F('পরীক্ষার নাম (ঐচ্ছিক — মডেলটেস্টে ব্যবহার করুন)', 'name', e.autoName ? '' : e.name)}${SEL('ধরন', 'type', Object.entries(TYPES), e.type || 'weekly')}${F('তারিখ', 'date', e.date || today(), 'date')}${SEL('ব্যাচ *', 'batchId', S.batches.map(b => [b.id, b.name]), e.batchId, '— ব্যাচ বাছাই —', 'required')}${F('নিরীক্ষক', 'invigilator', e.invigilator)}</div>
+    modal(e.id ? 'পরীক্ষা সম্পাদনা' : 'নতুন পরীক্ষা', `<div class="grid">${F('পরীক্ষার নাম (ঐচ্ছিক — মডেলটেস্টে ব্যবহার করুন)', 'name', e.autoName ? '' : e.name)}${SEL('ধরন', 'type', Object.entries(TYPES), e.type || 'weekly')}${F('তারিখ', 'date', e.date || today(), 'date')}${SEL('শ্রেণি *', 'grade', GRADES.map(g => [String(g), ORDN[g] + ' শ্রেণি']), e.grade ? String(e.grade) : '', '— শ্রেণি বাছাই —', 'required')}${SEL('ব্যাচ *', 'batchId', S.batches.map(b => [b.id, b.name]), e.batchId, '— ব্যাচ বাছাই —', 'required')}${F('নিরীক্ষক', 'invigilator', e.invigilator)}</div>
      ${TA('বিষয়, পূর্ণমান (প্রতি লাইনে একটি। একটি বিষয় = সাপ্তাহিক/বিষয়ভিত্তিক পরীক্ষা)', 'subjects', subs || DEF_SUBS, 'rows="8" required')}<p class="mut">পাস নম্বর = পূর্ণমানের ৩৩%। পূর্ণমান বদলালে গ্রেড ও নম্বর নিজে থেকে হিসাব হবে।</p>${TA('সিলেবাস', 'syllabus', e.syllabus)}`,
       async d => {
         const subjects = d.subjects.split('\n').map(l => l.split(/[,،]/).map(x => x.trim())).filter(a => a[0]).map(a => ({ name: a[0], full: num(a[1]) || 100, pass: passOf(num(a[1]) || 100) })); if (!subjects.length) throw new Error('বিষয় দিন'); if (!d.batchId) throw new Error('ব্যাচ বাছাই করুন');
-        const nm = d.name.trim(); save('exams', e.id, { name: nm || ((byId(S.batches, d.batchId) || {}).name || '') + ' ' + (TYPES[d.type] || ''), autoName: !nm, type: d.type, date: d.date, batchId: d.batchId, invigilator: d.invigilator, subjects, syllabus: d.syllabus }); setTimeout(() => S.refresh && S.refresh(), 600)
+        const nm = d.name.trim(); save('exams', e.id, { name: nm || ((byId(S.batches, d.batchId) || {}).name || '') + ' ' + (TYPES[d.type] || ''), autoName: !nm, grade: d.grade || '', type: d.type, date: d.date, batchId: d.batchId, invigilator: d.invigilator, subjects, syllabus: d.syllabus }); setTimeout(() => S.refresh && S.refresh(), 600)
       }, { wide: true });
   };
   A.newExam = () => examForm(); A.editExam = d => examForm(S._ex.find(x => x.id === d.id));
@@ -40,7 +40,7 @@
   P.exams = async () => {
     const draw = async () => {
       const ex = (await getAll('exams')).sort((a, b) => b.date.localeCompare(a.date)); S._ex = ex; const t = isTeacherRole();
-      main().innerHTML = (canMake() ? '<div class="bar"><button class="btn pri" data-act="newExam">+ নতুন পরীক্ষা</button></div>' : '') + TBAR('ext', 'পরীক্ষা তালিকা') + TB('ext', ['পরীক্ষা', 'ধরন', 'তারিখ', 'ব্যাচ', 'বিষয়', '~'], ex.map(e => [esc(e.name), typeLabel(e) || '', fmtDate(e.date), e.batchId ? esc(batchName(e.batchId)) : 'সব', esc((e.subjects || []).map(s => s.name + '(' + bn(s.full) + ')').join(', ')),
+      main().innerHTML = (canMake() ? '<div class="bar"><button class="btn pri" data-act="newExam">+ নতুন পরীক্ষা</button></div>' : '') + TBAR('ext', 'পরীক্ষা তালিকা') + TB('ext', ['পরীক্ষা', 'ধরন', 'তারিখ', 'শ্রেণি', 'ব্যাচ', 'বিষয়', '~'], ex.map(e => [esc(e.name), typeLabel(e) || '', fmtDate(e.date), ORDN[e.grade] ? ORDN[e.grade] + ' শ্রেণি' : '', e.batchId ? esc(batchName(e.batchId)) : 'সব', esc((e.subjects || []).map(s => s.name + '(' + bn(s.full) + ')').join(', ')),
         `~${permOK('marks') ? `<button class="btn sm" data-act="toMarks" data-id="${e.id}">নম্বর</button> ` : ''}${permOK('results') ? `<button class="btn sm" data-act="toResult" data-id="${e.id}">রেজাল্ট</button> ` : ''}${t ? '' : `<button class="btn sm" data-act="admit" data-id="${e.id}">🪪 অ্যাডমিট কার্ড</button> <button class="btn sm" data-act="examAtt" data-id="${e.id}">📋 পরীক্ষার হাজিরা শিট</button> `}${canMake() ? `<button class="btn sm" data-act="editExam" data-id="${e.id}">এডিট</button>` : ''}${has('admin') ? ` <button class="btn sm red" data-act="delExam" data-id="${e.id}">✕</button>` : ''}`]));
     };
     S.refresh = draw; await draw();
