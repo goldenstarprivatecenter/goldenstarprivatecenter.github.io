@@ -7,17 +7,31 @@
   const byMerit = rows => rows.slice().sort((a, b) => (b.entered - a.entered) || ((a.pos || 1e9) - (b.pos || 1e9)) || num(a.s.roll) - num(b.s.roll));
   const canMake = () => has('admin') || isTeacherRole();
   const passOf = full => Math.ceil(num(full) * 0.33);
-  const TYPES = { weekly: 'সাপ্তাহিক', monthly: 'মাসিক', model: 'মডেল টেস্ট', annual: 'বার্ষিক' };
+  const TYPES = { weekly: 'সাপ্তাহিক', classtest: 'ক্লাসটেস্ট', halfmodel: 'অর্ধ বার্ষিক মডেলটেস্ট', annualmodel: 'বার্ষিক মডেলটেস্ট' };
+  const OLD_TYPES = { monthly: 'মাসিক', model: 'মডেল টেস্ট', annual: 'বার্ষিক' }; /* আগের পরীক্ষাগুলোর জন্য */
+  const typeLabel = e => TYPES[e.type] || OLD_TYPES[e.type] || '';
+  /* রেজাল্ট/প্রিন্টের শিরোনাম: সাপ্তাহিক/ক্লাসটেস্টে "৩য় শ্রেণির সকাল ব্যাচের সাপ্তাহিক পরীক্ষার ফলাফল";
+     মডেলটেস্টে "৪র্থ শ্রেণির অর্ধ-বার্ষিক পরীক্ষার ফলাফল" (পরীক্ষার নাম দিলে সেটাই বসে) */
+  window.exTitle = e => exTitle(e);
+  const exTitle = e => {
+    const b = byId(S.batches, e.batchId) || {}; let cls = String(b.name || '').replace(/\s*[(（].*$/, '').trim(); if (cls && !/শ্রেণি/.test(cls)) cls += ' শ্রেণির'; else if (cls) cls = cls.replace(/শ্রেণি$/, 'শ্রেণির');
+    const sh = String(b.shift || '').replace(/\s*(শাখা|শিফট|ব্যাচ)\s*$/, '').trim(), tl = typeLabel(e), given = e.autoName ? '' : String(e.name || '').trim();
+    const isModel = e.type === 'halfmodel' || e.type === 'annualmodel' || e.type === 'model' || e.type === 'annual';
+    let mid;
+    if (isModel) mid = given ? given + ' পরীক্ষার ফলাফল' : (tl || 'পরীক্ষা') + (/টেস্ট$/.test(tl) ? 'ের ফলাফল' : ' পরীক্ষার ফলাফল');
+    else mid = (sh ? sh + ' ব্যাচের ' : '') + (e.type === 'classtest' ? 'ক্লাসটেস্টের ফলাফল' : (tl ? tl + ' ' : '') + 'পরীক্ষার ফলাফল');
+    return [cls, mid].filter(Boolean).join(' ');
+  };
   const DEF_SUBS = 'বাংলা,100\nইংরেজি,100\nগণিত,100\nবাংলাদেশ ও বিশ্বপরিচয়,100\nবিজ্ঞান,100\nইসলাম ও নৈতিক শিক্ষা,100\nড্রয়িং ও কম্পিউটার,50';
 
   examForm = function (e = {}) {
     if (!canMake()) return toast('পরীক্ষা তৈরির অনুমতি নেই', 1);
     const subs = (e.subjects || []).map(s => `${s.name},${s.full}`).join('\n');
-    modal(e.id ? 'পরীক্ষা সম্পাদনা' : 'নতুন পরীক্ষা', `<div class="grid">${F('পরীক্ষার নাম *', 'name', e.name, 'text', 'required')}${SEL('ধরন', 'type', Object.entries(TYPES), e.type || 'weekly')}${F('তারিখ', 'date', e.date || today(), 'date')}${SEL('ব্যাচ *', 'batchId', S.batches.map(b => [b.id, b.name]), e.batchId, '— ব্যাচ বাছাই —', 'required')}${F('নিরীক্ষক', 'invigilator', e.invigilator)}</div>
+    modal(e.id ? 'পরীক্ষা সম্পাদনা' : 'নতুন পরীক্ষা', `<div class="grid">${F('পরীক্ষার নাম (ঐচ্ছিক — মডেলটেস্টে ব্যবহার করুন)', 'name', e.autoName ? '' : e.name)}${SEL('ধরন', 'type', Object.entries(TYPES), e.type || 'weekly')}${F('তারিখ', 'date', e.date || today(), 'date')}${SEL('ব্যাচ *', 'batchId', S.batches.map(b => [b.id, b.name]), e.batchId, '— ব্যাচ বাছাই —', 'required')}${F('নিরীক্ষক', 'invigilator', e.invigilator)}</div>
      ${TA('বিষয়, পূর্ণমান (প্রতি লাইনে একটি। একটি বিষয় = সাপ্তাহিক/বিষয়ভিত্তিক পরীক্ষা)', 'subjects', subs || DEF_SUBS, 'rows="8" required')}<p class="mut">পাস নম্বর = পূর্ণমানের ৩৩%। পূর্ণমান বদলালে গ্রেড ও নম্বর নিজে থেকে হিসাব হবে।</p>${TA('সিলেবাস', 'syllabus', e.syllabus)}`,
       async d => {
         const subjects = d.subjects.split('\n').map(l => l.split(/[,،]/).map(x => x.trim())).filter(a => a[0]).map(a => ({ name: a[0], full: num(a[1]) || 100, pass: passOf(num(a[1]) || 100) })); if (!subjects.length) throw new Error('বিষয় দিন'); if (!d.batchId) throw new Error('ব্যাচ বাছাই করুন');
-        save('exams', e.id, { name: d.name.trim(), type: d.type, date: d.date, batchId: d.batchId, invigilator: d.invigilator, subjects, syllabus: d.syllabus }); setTimeout(() => S.refresh && S.refresh(), 600)
+        const nm = d.name.trim(); save('exams', e.id, { name: nm || ((byId(S.batches, d.batchId) || {}).name || '') + ' ' + (TYPES[d.type] || ''), autoName: !nm, type: d.type, date: d.date, batchId: d.batchId, invigilator: d.invigilator, subjects, syllabus: d.syllabus }); setTimeout(() => S.refresh && S.refresh(), 600)
       }, { wide: true });
   };
   A.newExam = () => examForm(); A.editExam = d => examForm(S._ex.find(x => x.id === d.id));
@@ -26,7 +40,7 @@
   P.exams = async () => {
     const draw = async () => {
       const ex = (await getAll('exams')).sort((a, b) => b.date.localeCompare(a.date)); S._ex = ex; const t = isTeacherRole();
-      main().innerHTML = (canMake() ? '<div class="bar"><button class="btn pri" data-act="newExam">+ নতুন পরীক্ষা</button></div>' : '') + TBAR('ext', 'পরীক্ষা তালিকা') + TB('ext', ['পরীক্ষা', 'ধরন', 'তারিখ', 'ব্যাচ', 'বিষয়', '~'], ex.map(e => [esc(e.name), TYPES[e.type] || '', fmtDate(e.date), e.batchId ? esc(batchName(e.batchId)) : 'সব', esc((e.subjects || []).map(s => s.name + '(' + bn(s.full) + ')').join(', ')),
+      main().innerHTML = (canMake() ? '<div class="bar"><button class="btn pri" data-act="newExam">+ নতুন পরীক্ষা</button></div>' : '') + TBAR('ext', 'পরীক্ষা তালিকা') + TB('ext', ['পরীক্ষা', 'ধরন', 'তারিখ', 'ব্যাচ', 'বিষয়', '~'], ex.map(e => [esc(e.name), typeLabel(e) || '', fmtDate(e.date), e.batchId ? esc(batchName(e.batchId)) : 'সব', esc((e.subjects || []).map(s => s.name + '(' + bn(s.full) + ')').join(', ')),
         `~${permOK('marks') ? `<button class="btn sm" data-act="toMarks" data-id="${e.id}">নম্বর</button> ` : ''}${permOK('results') ? `<button class="btn sm" data-act="toResult" data-id="${e.id}">রেজাল্ট</button> ` : ''}${t ? '' : `<button class="btn sm" data-act="admit" data-id="${e.id}">🪪 অ্যাডমিট কার্ড</button> <button class="btn sm" data-act="examAtt" data-id="${e.id}">📋 পরীক্ষার হাজিরা শিট</button> `}${canMake() ? `<button class="btn sm" data-act="editExam" data-id="${e.id}">এডিট</button>` : ''}${has('admin') ? ` <button class="btn sm red" data-act="delExam" data-id="${e.id}">✕</button>` : ''}`]));
     };
     S.refresh = draw; await draw();
@@ -69,13 +83,13 @@
   const sheetA = (e, rows0) => {
     const rows = byMerit(rows0), subs = e.subjects, full = rows[0] ? rows[0].full : subs.reduce((a, s) => a + num(s.full), 0), per = 22, pages = [];
     for (let i = 0; i < Math.max(rows.length, 1); i += per) pages.push(rows.slice(i, i + per));
-    return sty + `<style>@page{size:A4 landscape;margin:8mm}</style>` + pages.map((pg, pi) => `<div class="pb">${centerHead('')}<div class="ttl">${esc(e.name)} — ${yearOf(e)} — ${esc(batchName(e.batchId))} — পূর্ণমান: ${bn(full)}</div>
+    return sty + `<style>@page{size:A4 landscape;margin:8mm}</style>` + pages.map((pg, pi) => `<div class="pb">${centerHead('')}<div class="ttl">${esc(exTitle(e))} — ${yearOf(e)} — পূর্ণমান: ${bn(full)}</div>
      <table class="rs"><thead><tr><th rowspan="2">ক্রম</th><th rowspan="2">নাম</th>${subs.map(s => `<th colspan="2">${esc(s.name)} (${bn(s.full)})</th>`).join('')}<th rowspan="2">মোট নম্বর</th><th rowspan="2">GPA</th><th rowspan="2">গ্রেড</th><th rowspan="2">মেধাস্থান</th></tr><tr>${subs.map(() => '<th>নম্বর</th><th>GP</th>').join('')}</tr></thead><tbody>${pg.map((r, i) => `<tr><td>${bn(pi * per + i + 1)}</td><td class="l">${esc(r.s.name)}</td>${subs.map((su, k) => `<td>${r.sc[su.name] !== undefined ? bn(num(r.sc[su.name])) : '—'}</td><td>${bn(r.gps[k].toFixed(r.gps[k] % 1 ? 1 : 0))}</td>`).join('')}<td>${r.entered ? bn(r.tot) : '—'}</td><td>${r.entered ? bn(r.gpa.toFixed(2)) : '—'}</td><td>${r.grade}</td><td>${r.entered ? ORD(r.pos) : '—'}</td></tr>`).join('')}</tbody></table>
      <div style="font-size:12px;margin-top:6px">মার্কের ভিত্তিতে মেধাস্থান নির্ধারণ করা হয়েছে।</div>${pi === pages.length - 1 ? sigBlock('', 'পরিচালক') : ''}</div>`).join('');
   };
   /* ফরম্যাট B: বিষয়ভিত্তিক (পোর্ট্রেট) — মেধাক্রমে */
   const bRows = (e, rows, si) => { const rk = subjRank(e, rows, si), su = e.subjects[si]; const sorted = rows.slice().sort((a, b) => ((rk.pos(a) || 1e9) - (rk.pos(b) || 1e9)) || num(a.s.roll) - num(b.s.roll)); return { rk, su, sorted } };
-  const bTable = (e, su, rk, list, start, last) => `<div class="bsh">${centerHead('')}<div class="ttl">${e.type === 'model' ? 'মডেল টেস্টের ফলাফল' : (TYPES[e.type] ? TYPES[e.type] + ' ' : '') + 'পরীক্ষার ফলাফল'}</div><div class="meta"><span>ব্যাচঃ <b>${esc(batchName(e.batchId))}</b></span><span>বিষয়ঃ <b>${esc(su.name)}</b></span><span>তারিখঃ <b>${bn(fmtDate(e.date))}</b></span><span>পূর্ণমানঃ <b>${bn(su.full)}</b></span><span>নিরীক্ষকঃ <b>${esc(e.invigilator || '')}</b></span></div>
+  const bTable = (e, su, rk, list, start, last) => `<div class="bsh">${centerHead('')}<div class="ttl">${esc(exTitle(e))}</div><div class="meta"><span>ব্যাচঃ <b>${esc(batchName(e.batchId))}</b></span><span>বিষয়ঃ <b>${esc(su.name)}</b></span><span>তারিখঃ <b>${bn(fmtDate(e.date))}</b></span><span>পূর্ণমানঃ <b>${bn(su.full)}</b></span><span>নিরীক্ষকঃ <b>${esc(e.invigilator || '')}</b></span></div>
      <table class="rs"><thead><tr><th>ক্রমিক নং</th><th>নাম</th><th>প্রাপ্ত নাম্বার</th><th>মেধাস্থান</th><th>সর্বোচ্চ নম্বর</th></tr></thead><tbody>${list.map((r, i) => `<tr><td>${bn(start + i + 1)}</td><td class="l">${esc(r.s.name)}</td><td>${r.sc[su.name] !== undefined ? bn(num(r.sc[su.name])) : 'অনুপস্থিত'}</td><td>${ORD(rk.pos(r))}</td>${i === 0 ? `<td rowspan="${list.length}" style="font-size:20px;font-weight:700">${bn(rk.max)}</td>` : ''}</tr>`).join('')}</tbody></table>${last ? sigBlock('', 'পরিচালক') : ''}</div>`;
   const sheetB = (e, rows, si) => { const { rk, su, sorted } = bRows(e, rows, si); return sty + '<style>@page{size:A4 portrait;margin:10mm}</style><div class="pb">' + bTable(e, su, rk, sorted, 0, true) + '</div>' };
   /* এক A4 (ল্যান্ডস্কেপ) পাতায় একই শিট ২ কপি পাশাপাশি — কাগজ বাঁচাতে */
