@@ -20,12 +20,6 @@
 
   const css = document.createElement('style');
   css.textContent = `
-#aboutWrap{text-align:center;padding:0 16px 24px}
-#aboutBtn{display:inline-flex;align-items:center;gap:12px;margin:22px 0 10px;padding:10px 26px 10px 18px;border:0;border-radius:999px;cursor:pointer;color:#fff;font-weight:700;text-align:left;background:linear-gradient(135deg,#0f6b4f,#1e9e60);box-shadow:0 4px 14px #0f6b4f55;animation:aboutPulse 2.6s ease-out infinite}
-#aboutBtn small{display:block;font-size:.78em;font-weight:400;opacity:.85}
-#aboutBtn b{display:block;font-size:1.02em}
-@keyframes aboutPulse{0%{box-shadow:0 4px 14px #0f6b4f55,0 0 0 0 #1e9e6a99}70%{box-shadow:0 4px 14px #0f6b4f55,0 0 0 14px #1e9e6a00}100%{box-shadow:0 4px 14px #0f6b4f55,0 0 0 0 #1e9e6a00}}
-@media(prefers-reduced-motion:reduce){#aboutBtn{animation:none}}
 #aboutOv{position:fixed;inset:0;background:#0008;z-index:1000;display:flex;align-items:center;justify-content:center;padding:14px}
 #aboutOv[hidden]{display:none!important}
 .abCard{background:#fff;width:100%;max-width:380px;border-radius:16px;box-shadow:0 12px 40px #0006;max-height:90vh;overflow-y:auto;color:#1b2523}
@@ -43,13 +37,8 @@
 .abLink small,.abRow small{display:block;color:#6b7a76;font-size:.8em}
 .abRow{display:flex;align-items:center;gap:12px;margin-bottom:8px}
 .abClose{display:block;margin:14px auto 0;padding:9px 26px;border:1px solid #d9e1de;background:#fff;border-radius:999px;cursor:pointer}
-@media print{#aboutWrap,#aboutOv{display:none!important}}`;
+@media print{#aboutOv{display:none!important}}`;
   document.head.appendChild(css);
-
-  /* নিচের বোতাম (#wrap এর ভেতরে, তাই লগইন পাতায় দেখা যায় না) */
-  const wrap = document.createElement('div'); wrap.id = 'aboutWrap';
-  wrap.innerHTML = `<button type="button" id="aboutBtn" aria-label="অ্যাপ সম্পর্কে" data-act="aboutApp">${svg('info', 26)}<span><b>অ্যাপ সম্পর্কে</b><small>নির্মাতা ও যোগাযোগ</small></span></button>`;
-  const mainEl = document.getElementById('main'); if (mainEl && mainEl.parentNode) mainEl.parentNode.appendChild(wrap);
 
   const ov = document.createElement('div'); ov.id = 'aboutOv'; ov.hidden = true; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'অ্যাপ সম্পর্কে');
   document.body.appendChild(ov);
