@@ -77,7 +77,7 @@ function printHtml(html, name) {
 }
 function centerHead(sub) {
   const s = S.settings || {};
-  return `<div class="ph">${s.logo ? `<img src="${s.logo}">` : ''}<b>${esc(s.name || 'কোচিং সেন্টার')}</b>${s.slogan ? `<div style="font-size:12px">“${esc(s.slogan)}”</div>` : ''}<div style="font-size:12px">${esc(s.address || '')} ${s.phone ? '· মোবাইল: ' + esc(s.phone) : ''}</div>${sub ? `<div style="font-size:16px;font-weight:600;margin-top:4px">${sub}</div>` : ''}</div>`;
+  return `<div class="ph">${s.logo ? `<img src="${s.logo}">` : ''}<b>${esc(s.name || 'কোচিং সেন্টার')}</b>${s.slogan ? `<div style="font-size:12px">“${esc(s.slogan)}”</div>` : ''}${s.address ? `<div style="font-size:12px">${esc(s.address)}</div>` : ''}${s.phone ? `<div style="font-size:12px">মোবাইল: ${esc(s.phone)}</div>` : ''}${sub ? `<div style="font-size:16px;font-weight:600;margin-top:4px">${sub}</div>` : ''}</div>`;
 }
 const sigBlock = (l1 = 'গ্রহীতার স্বাক্ষর', l2 = 'অধ্যক্ষ / পরিচালক') => `<div class="sig"><div>${l1}</div><div>${S.settings.sign ? `<img src="${S.settings.sign}">` : ''}${l2}${S.settings.director ? '<br>' + esc(S.settings.director) : ''}</div></div>`;
 function printTable(id, name) {
@@ -157,35 +157,6 @@ const withVirtual = (s, rows) => rows.concat(virtualCharges(s, rows));
 function finMap(ledger) { const m = {}; ledger.forEach(r => (m[r.studentId] = m[r.studentId] || []).push(r)); const out = {}; S.students.forEach(s => { if (s.status && s.status !== 'active') return; out[s.id] = fin(withVirtual(s, m[s.id] || [])) }); Object.keys(m).forEach(k => { if (!out[k]) out[k] = fin(m[k]) }); return out }
 const rcptNo = () => { const d = new Date(); return 'R' + tzDate(d).replace(/-/g, '').slice(2) + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + String(d.getSeconds()).padStart(2, '0') + Math.floor(Math.random() * 90 + 10) };
 
-/* ================= SMS ================= */
-async function gwSend(item) {
-  const g = S.sms || {};
-  if (!g.url) throw new Error('SMS গেটওয়ে সেটিং এ দেওয়া হয়নি');
-  const url = g.url.replace('{key}', encodeURIComponent(g.key || '')).replace('{sender}', encodeURIComponent(g.sender || '')).replace('{number}', normPhone(item.number)).replace('{message}', encodeURIComponent(item.message));
-  await fetch(url, { mode: 'no-cors' });
-}
-async function sendPending(items) {
-  if (!has('admin', 'accountant', 'operator')) return;
-  if (!(S.sms || {}).url) { toast('SMS কিউতে আছে। সেটিং এ গেটওয়ে দিলে পাঠানো যাবে', 1); return }
-  let ok = 0, bad = 0;
-  for (const it of items) {
-    try { await gwSend(it); ok++; col('smsLog').doc(it.id).set({ status: 'sent', sentAt: new Date().toISOString() }, { merge: true }).catch(() => {}) }
-    catch (e) { bad++; col('smsLog').doc(it.id).set({ status: 'failed', err: e.message }, { merge: true }).catch(() => {}) }
-  }
-  toast(`SMS: ${bn(ok)}টি পাঠানো হয়েছে${bad ? ', ' + bn(bad) + 'টি ব্যর্থ' : ''}`, bad > 0);
-}
-async function queueSms(list, type = 'bulk') {
-  list = list.filter(x => normPhone(x.number).length >= 11);
-  if (!list.length) return toast('কোনো সঠিক মোবাইল নম্বর পাওয়া যায়নি', 1);
-  const items = list.map(x => ({ id: col('smsLog').doc().id, number: x.number, message: x.message, name: x.name || '', type, status: 'pending', ts: new Date().toISOString() }));
-  saveMany('smsLog', items.map(i => ({ id: i.id, data: i })), 'SMS কিউ');
-  if (navigator.onLine) await sendPending(items); else toast('অফলাইন: SMS কিউতে রাখা হয়েছে, ইন্টারনেট এলে পাঠানো যাবে');
-}
-async function processPending() {
-  if (!db || !S.user || !has('admin', 'accountant', 'operator') || !(S.sms || {}).url) return;
-  try { const p = await getAll('smsLog', ['status', '==', 'pending']); if (p.length) await sendPending(p) } catch (e) {}
-}
-
 /* ================= navigation ================= */
 const P = {}, A = {};
 const MENU = [
@@ -195,7 +166,7 @@ const MENU = [
   ['batches', '📚', 'ব্যাচ ও রুটিন', ['admin', 'accountant', 'operator', 'teacher']],
   ['attendance', '✅', 'শিক্ষার্থী হাজিরা', ['admin', 'operator', 'teacher']],
   ['fees', '💰', 'ফি কালেকশন', ['admin', 'accountant', 'operator']],
-  ['dues', '📋', 'বকেয়া ও রিমাইন্ডার', ['admin', 'accountant', 'operator']],
+  ['dues', '📋', 'বকেয়া', ['admin', 'accountant', 'operator']],
   ['expenses', '🧾', 'আয়-ব্যয় ও ভাউচার', ['admin', 'accountant']],
   ['incomes', '➕', 'অন্যান্য আয়', ['admin', 'accountant']],
   ['finreport', '📊', 'আর্থিক রিপোর্ট', ['admin', 'accountant']],
@@ -203,10 +174,9 @@ const MENU = [
   ['payroll', '💵', 'বেতন / পে-রোল', ['admin', 'accountant']],
   ['staffatt', '🕘', 'স্টাফ হাজিরা', ['admin']],
   ['holidays', '🏖', 'কোচিং ছুটি', ['admin']],
-  ['exams', '📝', 'পরীক্ষা', ['admin', 'operator', 'teacher']],
+  ['exams', '📝', 'পরীক্ষা', ['admin', 'operator']],
   ['marks', '✍️', 'নম্বর এন্ট্রি', ['admin', 'teacher']],
   ['results', '🏆', 'রেজাল্ট', ['admin', 'operator', 'teacher']],
-  ['sms', '📨', 'SMS', ['admin', 'accountant', 'operator']],
   ['notices', '📢', 'নোটিশ বোর্ড', ['admin', 'accountant', 'operator', 'teacher', 'student']],
   ['users', '🔐', 'ইউজার ও রোল', ['admin']],
   ['audit', '🗂️', 'অডিট লগ ও ব্যাকআপ', ['admin']],
@@ -214,7 +184,7 @@ const MENU = [
 ];
 const main = () => $('#main');
 function buildMenu() {
-  $('#side').innerHTML = `<div class="brand">🎓 ${esc(S.settings.name || 'কোচিং ম্যানেজমেন্ট')}</div>` + MENU.filter(m => m[3].includes(S.role)).map(m => `<a data-go="${m[0]}" class="${S.page === m[0] ? 'on' : ''}">${m[1]} ${m[2]}</a>`).join('');
+  $('#side').innerHTML = `<div class="brand">🎓 ${esc(S.settings.name || 'গোল্ডেন স্টার প্রাইভেট সেন্টার')}</div>` + MENU.filter(m => m[3].includes(S.role)).map(m => `<a data-go="${m[0]}" class="${S.page === m[0] ? 'on' : ''}">${m[1]} ${m[2]}</a>`).join('');
 }
 async function go(page, arg) {
   if (!MENU.find(m => m[0] === page && m[3].includes(S.role)) && page !== 'student') return;
@@ -235,10 +205,16 @@ document.addEventListener('click', e => {
 
 /* ================= students ================= */
 function nextStdId() {
-  /* আইডি = বছর(২ অঙ্ক) + ৪ অঙ্কের ক্রম। বছর সেটিংসে বদলানো যায়; প্রতি বছরের ক্রম ০০০১ থেকে শুরু */
+  /* আইডি = S + বছর(২ অঙ্ক) + ৪ অঙ্কের ক্রম (যেমন S260001)। বছর সেটিংসে বদলানো যায় */
   const yy = String((S.sms || {}).idYear || '').replace(/\D/g, '').slice(0, 2).padStart(2, '0') !== '00' && (S.sms || {}).idYear ? String(S.sms.idYear).slice(0, 2) : today().slice(2, 4);
-  const nums = S.students.map(s => String(s.stdId || '')).filter(id => /^\d{6}$/.test(id) && id.slice(0, 2) === yy).map(id => +id.slice(2));
-  return yy + String(Math.max(0, ...nums) + 1).padStart(4, '0');
+  const nums = S.students.map(s => String(s.stdId || '').toUpperCase().replace(/^S/, '')).filter(id => /^\d{6}$/.test(id) && id.slice(0, 2) === yy).map(id => +id.slice(2));
+  return 'S' + yy + String(Math.max(0, ...nums) + 1).padStart(4, '0');
+}
+function nextStaffId(extra = []) {
+  /* স্টাফ আইডি = T + বছর(২ অঙ্ক) + ৪ অঙ্কের ক্রম (যেমন T260001) */
+  const yy = String((S.sms || {}).idYear || '').replace(/\D/g, '').slice(0, 2).padStart(2, '0') !== '00' && (S.sms || {}).idYear ? String(S.sms.idYear).slice(0, 2) : today().slice(2, 4);
+  const nums = [...S.staff.map(s => String(s.tId || '')), ...extra].map(x => x.toUpperCase().replace(/^T/, '')).filter(id => /^\d{6}$/.test(id) && id.slice(0, 2) === yy).map(id => +id.slice(2));
+  return 'T' + yy + String(Math.max(0, ...nums) + 1).padStart(4, '0');
 }
 const GRADES = [3, 4, 5, 6, 7, 8, 9, 10], ORDN = { 3: '৩য়', 4: '৪র্থ', 5: '৫ম', 6: '৬ষ্ঠ', 7: '৭ম', 8: '৮ম', 9: '৯ম', 10: '১০ম' };
 /* রোল: শ্রেণি×১০০ + ক্রম (৩য়→৩০১, ১০ম→১০০১); ওই শ্রেণির সর্বশেষ রোলের পরেরটি */
@@ -294,7 +270,7 @@ function idCardHtml(s) {
   const st = S.settings;
   return `<div class="idc"><div class="idh">${st.logo ? `<img src="${st.logo}" style="height:16px;width:auto;border:0;vertical-align:middle;margin-right:4px">` : ''}<b>${esc(st.name || 'কোচিং সেন্টার')}</b></div>
    <div class="idb">${s.photo ? `<img src="${s.photo}">` : '<div style="width:22mm;height:26mm;border:1px solid #999"></div>'}<div><b style="font-size:13px">${esc(s.name)}</b><br>আইডি: ${s.stdId}<br>ব্যাচ: ${esc(batchName(s.batchId))} · রোল: ${bn(s.roll || '')}<br>অভিভাবক: ${s.guardianPhone || ''}</div></div>
-   <div class="idf">${esc(st.address || '')} ${st.phone ? '· ' + st.phone : ''}</div></div>`;
+   <div class="idf">${esc(st.address || '')}${st.phone ? '<br>মোবাইল: ' + esc(st.phone) : ''}</div></div>`;
 }
 A.idCard = d => printHtml(`<div class="cardgrid">${idCardHtml(byId(S.students, d.id))}</div>`);
 A.idCardsAll = () => {
@@ -327,7 +303,7 @@ P.students = () => {
    <input type="search" id="sq" placeholder="${lim ? 'নাম / আইডি দিয়ে খুঁজুন' : 'নাম / আইডি / মোবাইল দিয়ে খুঁজুন'}">
    <select id="sb">${opt(S.batches.map(b => [b.id, b.name]), '', 'সব ব্যাচ')}</select>
    <select id="ss">${opt([['active', 'সক্রিয়'], ['inactive', 'নিষ্ক্রিয়']], 'active', 'সব')}</select>
-   ${has('admin', 'operator') ? '<button class="btn pri" data-act="newStudent">+ নতুন ভর্তি</button><button class="btn" data-act="shiftBatch">🔀 ব্যাচ পরিবর্তন</button>' : ''}
+   ${has('admin', 'operator') ? '<button class="btn pri" data-act="newStudent">+ নতুন ভর্তি</button><button class="btn" data-act="shiftBatch">🔀 ব্যাচ পরিবর্তন</button><button class="btn" data-act="xlsStuExp">⬇ Excel এক্সপোর্ট</button><button class="btn" data-act="xlsStuImp">⬆ Excel ইমপোর্ট</button>' : ''}
    ${lim ? '' : '<button class="btn" data-act="idCardsAll">🪪 আইডি কার্ড (তালিকা)</button>'}</div>
    <div id="scount" class="mut" style="margin-bottom:6px"></div><div id="stbl"></div>`;
   const draw = () => {
@@ -451,10 +427,6 @@ A.attSave = () => {
   groups.forEach(g => { if ($('#gb_' + g.b.id).hidden) return; g.studs.forEach(s => { const v = ($(`input[name="s_${s.id}"]:checked`) || {}).value || 'P'; items.push({ id: `${d}_${s.id}`, data: { date: d, studentId: s.id, batchId: g.b.id, status: v } }); if (v === 'A' && prev[s.id] !== 'A') newAbs.push(s); prev[s.id] = v }) });
   if (!items.length) return toast('সংরক্ষণের মতো কিছু নেই', 1);
   saveMany('attendance', items, `${d} · ${groups[0].b.name} (${items.length} জন)`); toast('হাজিরা সেভ হয়েছে');
-  if (newAbs.length && has('admin', 'operator', 'accountant') && ((S.settings || {}).autoSmsAbsent || ((S.sms || {}).url && confirm(`${bn(newAbs.length)} জন অনুপস্থিত। অভিভাবকদের SMS পাঠাবেন?`)))) {
-    const tpl = S.settings.tplAbsent || 'আপনার সন্তান {name} আজ {date} ক্লাসে অনুপস্থিত ছিল। — {center}';
-    queueSms(newAbs.map(s => ({ number: s.guardianPhone, name: s.name, message: fill(tpl, { name: s.name, date: fmtDate(d), batch: batchName(s.batchId), center: S.settings.name || '' }) })), 'absent');
-  }
 };
 function attReport() {
   $('#tabc').innerHTML = `<div class="bar"><select id="rb">${opt(S.batches.map(b => [b.id, b.name]), '', '— ব্যাচ —')}</select><input type="month" id="rm" value="${monthNow()}"><button class="btn pri" id="rgo">রিপোর্ট</button></div><div id="rout"></div>`;
@@ -553,17 +525,14 @@ A.collRep = () => {
 
 /* ================= dues ================= */
 P.dues = async () => {
-  main().innerHTML = `<div class="bar"><select id="db">${opt(S.batches.map(b => [b.id, b.name]), '', 'সব ব্যাচ')}</select><select id="dm">${opt([['1', '১ মাস+ বকেয়া'], ['2', '২ মাস+ বকেয়া'], ['3', '৩ মাস+ বকেয়া']], '', 'সব বকেয়া')}</select><button class="btn pri" data-act="dueSms">📨 দেখানো সবাইকে রিমাইন্ডার SMS</button></div><div id="dout">${loading}</div>`;
+  main().innerHTML = `<div class="bar"><select id="db">${opt(S.batches.map(b => [b.id, b.name]), '', 'সব ব্যাচ')}</select><select id="dm">${opt([['1', '১ মাস+ বকেয়া'], ['2', '২ মাস+ বকেয়া'], ['3', '৩ মাস+ বকেয়া']], '', 'সব বকেয়া')}</select></div><div id="dout">${loading}</div>`;
   const led = await getAll('ledger'); const by = {}; led.forEach(r => (by[r.studentId] = by[r.studentId] || []).push(r));
   const info = {}; activeStudents().forEach(s => { const rows = withVirtual(s, by[s.id] || []); const f = fin(rows), un = unpaidItems(rows); info[s.id] = { f, un, months: un.filter(u => u.head === 'মাসিক ফি').length } });
   const draw = () => {
     const b = $('#db').value, mm = num($('#dm').value);
     const list = activeStudents().filter(s => (!b || s.batchId === b) && info[s.id] && info[s.id].f.due > 0 && info[s.id].months >= mm).map(s => ({ s, f: info[s.id].f, un: info[s.id].un, months: info[s.id].months })).sort((x, y) => y.f.due - x.f.due);
     S._dues = list; const tot = list.reduce((a, x) => a + x.f.due, 0);
-    $('#dout').innerHTML = TBAR('dt', 'বকেয়া তালিকা') + TB('dt', ['আইডি', 'নাম', 'ব্যাচ', 'অভিভাবকের মোবাইল', 'বকেয়ার বিবরণ', 'বকেয়া', '~'], list.map(({ s, f, un }) => [s.stdId, esc(s.name), esc(batchName(s.batchId)), s.guardianPhone || '', `<div style="white-space:normal;max-width:300px">${un.map(u => (u.month ? monthName(u.month) : '') + (u.head !== 'মাসিক ফি' ? ' ' + esc(u.head) : '')).join(', ')}</div>`, `<b style="color:var(--r)">${money(f.due)}</b>`, `~<button class="btn sm" data-act="dueOne" data-id="${s.id}">SMS</button>`]), `<tfoot><tr><td colspan="5">মোট বকেয়া (${bn(list.length)} জন)</td><td colspan="2">${money(tot)}</td></tr></tfoot>`);
+    $('#dout').innerHTML = TBAR('dt', 'বকেয়া তালিকা') + TB('dt', ['আইডি', 'নাম', 'ব্যাচ', 'অভিভাবকের মোবাইল', 'বকেয়ার বিবরণ', 'বকেয়া', ], list.map(({ s, f, un }) => [s.stdId, esc(s.name), esc(batchName(s.batchId)), s.guardianPhone || '', `<div style="white-space:normal;max-width:300px">${un.map(u => (u.month ? monthName(u.month) : '') + (u.head !== 'মাসিক ফি' ? ' ' + esc(u.head) : '')).join(', ')}</div>`, `<b style="color:var(--r)">${money(f.due)}</b>`]), `<tfoot><tr><td colspan="5">মোট বকেয়া (${bn(list.length)} জন)</td><td>${money(tot)}</td></tr></tfoot>`);
   };
   $('#db').onchange = draw; $('#dm').onchange = draw; draw();
 };
-const dueMsg = (s, due) => fill(S.settings.tplDue || 'প্রিয় অভিভাবক, {name} এর বকেয়া {due} টাকা। অনুগ্রহ করে পরিশোধ করুন। — {center}', { name: s.name, due: bn(Math.round(due)), batch: batchName(s.batchId), center: S.settings.name || '' });
-A.dueOne = d => { const x = (S._dues || []).find(y => y.s.id === d.id); if (x && confirm('SMS পাঠাবেন?')) queueSms([{ number: x.s.guardianPhone, name: x.s.name, message: dueMsg(x.s, x.f.due) }], 'due') };
-A.dueSms = () => { const l = S._dues || []; if (!l.length) return toast('তালিকা খালি', 1); if (confirm(`${bn(l.length)} জন অভিভাবককে রিমাইন্ডার SMS পাঠাবেন?`)) queueSms(l.map(x => ({ number: x.s.guardianPhone, name: x.s.name, message: dueMsg(x.s, x.f.due) })), 'due') };

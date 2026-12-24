@@ -25,7 +25,6 @@ P.dashboard = async () => {
    ${fn ? `<div class="card"><div class="n">${money(todayFee)}</div><div class="l">আজকের ফি কালেকশন</div></div>${sf ? `<div class="card"><div class="n">${money(todayOth)}</div><div class="l">আজকের অন্যান্য আয়</div></div><div class="card red"><div class="n">${money(todayExp)}</div><div class="l">আজকের খরচ (বেতনসহ)</div></div>` : ''}<div class="card"><div class="n">${money(monthFee)}</div><div class="l">এ মাসের কালেকশন</div></div><div class="card red"><div class="n">${money(due)}</div><div class="l">মোট বকেয়া</div></div>` : ''}
    <div class="card"><div class="n">${bn(S.batches.filter(b => b.status !== 'inactive').length)}</div><div class="l">চালু ব্যাচ</div></div></div>
    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">
-   <div class="panel"><h3>আসন্ন পরীক্ষা</h3>${TB('dx', ['পরীক্ষা', 'তারিখ', 'ব্যাচ'], up.map(e => [esc(e.name), fmtDate(e.date), e.batchId ? esc(batchName(e.batchId)) : 'সব']))}</div>
    <div class="panel"><h3>সাম্প্রতিক নোটিশ</h3>${nt.map(n => `<div style="margin-bottom:8px"><b>${esc(n.title)}</b> <span class="mut">${fmtDate(n.date)}</span><div style="white-space:pre-line">${esc(n.body)}</div></div>`).join('') || '<span class="mut">কোনো নোটিশ নেই</span>'}</div></div>
    ${has('admin') && Date.now() - num(localStorage.getItem('lastBackup')) > 7 * 864e5 ? '<div class="panel" style="border-color:#e0b252">⚠ ৭ দিনের বেশি হলো ব্যাকআপ নেওয়া হয়নি। <button class="btn sm" data-go="audit">ব্যাকআপ নিন</button></div>' : ''}`;
 };
@@ -54,7 +53,7 @@ A.voucher = d => { const e = S._exp.find(x => x.id === d.id); printHtml(centerHe
 const INC_CATS = ['পুরাতন সামগ্রী বিক্রয়', 'বকেয়া আদায় (বাইরের)', 'অনুদান / সহায়তা', 'বই / খাতা / সামগ্রী বিক্রয়', 'ঋণ গ্রহণ (লোন)', 'অন্যান্য'];
 const LOAN_CAT = 'ঋণ গ্রহণ (লোন)';
 P.incomes = () => {
-  main().innerHTML = `<div class="bar"><input type="month" id="im" value="${monthNow()}"><button class="btn pri" data-act="newInc">+ নতুন আয় এন্ট্রি</button></div><p class="mut">স্টুডেন্টের ফি ছাড়া অন্য যেকোনো টাকা পেলে এখানে লিখুন। ঋণ/লোন নেওয়া টাকাও এখানে লিখবেন — এটা ক্যাশে জমা হবে কিন্তু লাভের হিসাবে ধরা হবে না। ঋণ ফেরত দিলে "আয়-ব্যয়" পাতায় খাত "ঋণ পরিশোধ" দিয়ে খরচ লিখুন।</p><div id="iout">${loading}</div>`;
+  main().innerHTML = `<div class="bar"><input type="month" id="im" value="${monthNow()}"><button class="btn pri" data-act="newInc">+ নতুন আয় এন্ট্রি</button></div><p class="mut">স্টুডেন্টের ফি ছাড়া অন্য যেকোনো টাকা পেলে এখানে লিখুন। এই আয়গুলো (ঋণ বাদে) প্রতিষ্ঠানের আয় হিসেবে লাভ-ক্ষতিতে ধরা হয়। ঋণ/লোন নেওয়া টাকাও এখানে লিখবেন — শুধু সেটি ক্যাশে জমা হবে, কিন্তু লাভ-ক্ষতিতে ধরা হবে না, কারণ ঋণ আয় নয়, শোধ করতে হবে। ঋণ ফেরত দিলে "আয়-ব্যয়" পাতায় খাত "ঋণ পরিশোধ" দিয়ে খরচ লিখুন।</p><div id="iout">${loading}</div>`;
   const draw = async () => {
     const m = $('#im').value; const rows = (await getRange('incomes', m + '-01', m + '-31')).sort((a, b) => a.date.localeCompare(b.date)); S._inc = rows;
     const byCat = {}; rows.forEach(r => byCat[r.category] = (byCat[r.category] || 0) + num(r.amount));
@@ -244,7 +243,7 @@ P.results = async pre => {
     const studs = examStudents(e), marks = await getAll('marks', ['examId', '==', e.id]); const rows = calcResults(e, studs, marks); S._res = { e, rows };
     const pass = rows.filter(r => r.status === 'পাস').length;
     $('#ro').innerHTML = `<div class="cards"><div class="card"><div class="n">${bn(rows.length)}</div><div class="l">পরীক্ষার্থী</div></div><div class="card"><div class="n">${bn(pass)}</div><div class="l">পাস</div></div><div class="card red"><div class="n">${bn(rows.length - pass)}</div><div class="l">ফেল/অনুপস্থিত</div></div></div>
-     <div class="bar">${has('admin', 'teacher') ? '<button class="btn" data-act="pubRes">📤 রেজাল্ট প্রকাশ (শিক্ষার্থী পোর্টালে)</button>' : ''}<button class="btn" data-act="cardsAll">🖨 সব রেজাল্ট কার্ড (PDF)</button>${has('admin', 'operator', 'accountant') ? '<button class="btn" data-act="resSms">📨 অভিভাবকদের SMS</button>' : ''}</div>` + TBAR('rst', 'মেধা তালিকা - ' + e.name) +
+     <div class="bar">${has('admin', 'teacher') ? '<button class="btn" data-act="pubRes">📤 রেজাল্ট প্রকাশ (শিক্ষার্থী পোর্টালে)</button>' : ''}<button class="btn" data-act="cardsAll">🖨 সব রেজাল্ট কার্ড (PDF)</button></div>` + TBAR('rst', 'মেধা তালিকা - ' + e.name) +
       TB('rst', ['পজিশন', 'রোল', 'নাম', ...e.subjects.map(s => esc(s.name)), 'মোট', 'গড় %', 'GPA', 'গ্রেড', 'ফলাফল', '~'], rows.map((r, i) => [bn(r.pos), bn(r.s.roll || ''), esc(r.s.name), ...e.subjects.map(s => bn(num(r.sc[s.name]))), bn(r.tot) + '/' + bn(r.full), bn(r.pct.toFixed(1)), bn(r.gpa.toFixed(2)), r.grade, r.status === 'পাস' ? '<span class="pill g">পাস</span>' : `<span class="pill r">${r.status}</span>`,
         `~<button class="btn sm" data-act="card1" data-i="${i}">🖨 কার্ড</button> <a class="btn sm" target="_blank" href="https://wa.me/${normPhone(r.s.guardianPhone)}?text=${encodeURIComponent(resText(e, r))}">WhatsApp</a>`]));
   };
@@ -253,33 +252,6 @@ P.results = async pre => {
 A.card1 = d => { const { e, rows } = S._res; printHtml(resultCard(e, rows[+d.i])) };
 A.cardsAll = () => { const { e, rows } = S._res; printHtml([...rows].sort((a, b) => num(a.s.roll) - num(b.s.roll)).map(r => resultCard(e, r)).join('')) };
 A.pubRes = () => { const { e, rows } = S._res; saveMany('results', rows.map(r => ({ id: `${e.id}_${r.s.id}`, data: { examId: e.id, studentId: r.s.id, examName: e.name, date: e.date, scores: r.sc, total: r.tot, full: r.full, pct: +r.pct.toFixed(1), gpa: r.gpa, grade: r.grade, pos: r.pos, status: r.status } })), 'রেজাল্ট প্রকাশ: ' + e.name); toast('রেজাল্ট প্রকাশিত হয়েছে') };
-A.resSms = () => { const { e, rows } = S._res; if (confirm(`${bn(rows.length)} জন অভিভাবককে রেজাল্ট SMS পাঠাবেন?`)) queueSms(rows.map(r => ({ number: r.s.guardianPhone, name: r.s.name, message: fill(S.settings.tplResult || '{name} এর {exam} ফলাফল: মোট {total}, GPA {gpa}, পজিশন {pos}, {status}। — {center}', { name: r.s.name, exam: e.name, total: r.tot + '/' + r.full, gpa: r.gpa.toFixed(2), pos: r.pos, status: r.status, center: S.settings.name || '' }) })), 'result') };
-
-/* ================= SMS page ================= */
-P.sms = () => {
-  main().innerHTML = `<div class="tabs"><button class="tab on" data-tab="c">নতুন SMS</button><button class="tab" data-tab="l">SMS লগ</button></div><div id="tabc"></div>`;
-  const compose = () => {
-    $('#tabc').innerHTML = `<div class="panel"><div class="grid">${SEL('প্রাপক', 'aud', [['all', 'সব সক্রিয় শিক্ষার্থীর অভিভাবক'], ['batch', 'নির্দিষ্ট ব্যাচ'], ['due', 'বকেয়াধারী অভিভাবক'], ['custom', 'নিজে নম্বর দেব']], 'all', undefined, 'id="aud"')}${SEL('ব্যাচ', 'b', S.batches.map(b => [b.id, b.name]), '', '— ব্যাচ —', 'id="ab2"')}</div>
-     <label class="f"><span>কাস্টম নম্বর (কমা বা নতুন লাইনে)</span><textarea id="cn"></textarea></label>
-     <label class="f"><span>বার্তা ({name} {batch} {due} {center} ব্যবহার করা যায়)</span><textarea id="msg" rows="4">নোটিশ: </textarea></label><div class="mut" id="sinfo"></div><div class="acts"><button class="btn pri" id="ssend">📨 পাঠান</button></div></div>`;
-    $('#ssend').onclick = async () => {
-      const a = $('#aud').value, b = $('#ab2').value, tpl = $('#msg').value.trim(); if (!tpl) return toast('বার্তা লিখুন', 1);
-      let list = [];
-      if (a === 'custom') list = $('#cn').value.split(/[\s,]+/).filter(Boolean).map(n => ({ number: n, message: fill(tpl, { center: S.settings.name || '' }) }));
-      else { let studs = activeStudents(); let fm = {}; if (a === 'batch') { if (!b) return toast('ব্যাচ বাছাই করুন', 1); studs = studs.filter(s => s.batchId === b) }
-        if (a === 'due') { fm = finMap(await getAll('ledger')); studs = studs.filter(s => (fm[s.id] || { due: 0 }).due > 0) }
-        list = studs.map(s => ({ number: s.guardianPhone || s.phone, name: s.name, message: fill(tpl, { name: s.name, batch: batchName(s.batchId), due: bn(Math.round((fm[s.id] || { due: 0 }).due)), center: S.settings.name || '' }) })) }
-      if (!list.length) return toast('কোনো প্রাপক নেই', 1);
-      if (confirm(`${bn(list.length)}টি SMS পাঠাবেন?\n\nনমুনা: ${list[0].message}`)) queueSms(list, 'bulk');
-    };
-  };
-  const log = async () => {
-    const r = (await getAll('smsLog')).sort((a, b) => (b.ts || '').localeCompare(a.ts || '')).slice(0, 150);
-    $('#tabc').innerHTML = `<div class="bar"><button class="btn" data-act="retrySms">↻ পেন্ডিং/ব্যর্থ পুনরায় পাঠান</button></div>` + TB('sl', ['সময়', 'নম্বর', 'নাম', 'বার্তা', 'অবস্থা'], r.map(x => [esc((x.ts || '').slice(0, 16).replace('T', ' ')), bn(x.number), esc(x.name || ''), `<div style="white-space:normal;max-width:380px">${esc(x.message)}</div>`, x.status === 'sent' ? '<span class="pill g">পাঠানো</span>' : x.status === 'failed' ? '<span class="pill r">ব্যর্থ</span>' : '<span class="pill o">অপেক্ষমাণ</span>']));
-  };
-  tabs(t => t === 'c' ? compose() : log()); compose();
-};
-A.retrySms = async () => { const p = (await getAll('smsLog')).filter(x => x.status !== 'sent'); if (!p.length) return toast('কিছু বাকি নেই'); await sendPending(p); P.sms() };
 
 /* ================= notices ================= */
 P.notices = async () => {
@@ -309,7 +281,7 @@ A.newUser = () => modal('নতুন ইউজার', `${F('নাম *', 'nam
 A.editUser = d => { const x = S._us.find(y => y.id === d.id); modal('ইউজার সম্পাদনা', `${F('নাম', 'name', x.name)}${SEL('রোল', 'role', Object.entries(ROLES), x.role)}${SEL('শিক্ষার্থী', 'studentId', S.students.map(s => [s.id, s.name + ' (' + s.stdId + ')']), x.studentId, '— নেই —')}${SEL('অবস্থা', 'active', [['true', 'সক্রিয়'], ['false', 'বন্ধ']], String(x.active !== false))}`, async f => { if (x.id === S.user.uid && (f.role !== 'admin' || f.active === 'false')) throw new Error('নিজের অ্যাডমিন রোল/অ্যাক্সেস বন্ধ করা যাবে না'); await col('users').doc(x.id).set({ name: f.name, role: f.role, studentId: f.studentId, active: f.active === 'true' }, { merge: true }); audit('ইউজার পরিবর্তন', 'users', x.id, f.role); P.users() }) };
 
 /* ================= audit & backup ================= */
-const BK = ['students', 'batches', 'staff', 'attendance', 'ledger', 'expenses', 'incomes', 'holidays', 'payroll', 'staffAtt', 'workRecords', 'exams', 'marks', 'results', 'notices', 'smsLog', 'settings', 'users'];
+const BK = ['students', 'batches', 'staff', 'attendance', 'ledger', 'expenses', 'incomes', 'holidays', 'payroll', 'staffAtt', 'workRecords', 'exams', 'marks', 'results', 'notices', 'settings', 'users'];
 P.audit = async () => {
   const lg = await col('audit').orderBy('ts', 'desc').limit(200).get().then(s => s.docs.map(d => d.data()));
   main().innerHTML = `<div class="panel"><h3>ব্যাকআপ</h3><p class="mut">সব তথ্য একটি ফাইলে ডাউনলোড হবে। সপ্তাহে অন্তত একবার নিন এবং ফাইলটি Google Drive/পেনড্রাইভে রাখুন।</p><button class="btn pri" data-act="backup">⬇ ব্যাকআপ ডাউনলোড</button> <label class="btn">⬆ রিস্টোর (JSON ফাইল)<input type="file" accept=".json" id="rst" hidden></label><div class="mut" style="margin-top:6px">সর্বশেষ ব্যাকআপ: ${localStorage.getItem('lastBackup') ? new Date(+localStorage.getItem('lastBackup')).toLocaleString('bn-BD') : 'নেওয়া হয়নি'}</div></div>
@@ -326,20 +298,16 @@ A.backup = async () => { toast('ব্যাকআপ তৈরি হচ্ছ�
 /* ================= settings ================= */
 P.settings = async () => {
   const s = S.settings, g = S.sms || {};
-  main().innerHTML = `<form class="panel" id="sf"><h3>প্রতিষ্ঠানের তথ্য</h3><div class="grid">${F('প্রতিষ্ঠানের নাম', 'name', s.name)}${F('স্লোগান (ঐচ্ছিক)', 'slogan', s.slogan || '')}${F('ঠিকানা', 'address', s.address)}${F('মোবাইল', 'phone', s.phone)}${F('পরিচালক/অধ্যক্ষের নাম', 'director', s.director)}${F('নতুন ইউজারের ডিফল্ট পাসওয়ার্ড (ফাঁকা = প্রতিবার র‍্যান্ডম)', 'defaultPassword', (S.sms || {}).defaultPassword || '')}${F('শিক্ষার্থী আইডির বছর (২ অঙ্ক, যেমন 27)', 'idYear', (S.sms || {}).idYear || '', 'text', 'maxlength="2" placeholder="ফাঁকা = চলতি বছর"')}</div>
+  main().innerHTML = `<form class="panel" id="sf"><h3>প্রতিষ্ঠানের তথ্য</h3><div class="grid">${F('প্রতিষ্ঠানের নাম', 'name', s.name)}${F('স্লোগান (ঐচ্ছিক)', 'slogan', s.slogan || '')}${F('ঠিকানা', 'address', s.address)}${F('মোবাইল', 'phone', s.phone)}${F('পরিচালক/অধ্যক্ষের নাম', 'director', s.director)}${F('শিক্ষার্থী আইডির বছর (২ অঙ্ক, যেমন 27)', 'idYear', (S.sms || {}).idYear || '', 'text', 'maxlength="2" placeholder="ফাঁকা = চলতি বছর"')}</div>
    <div class="grid"><label class="f"><span>লোগো</span><input type="file" id="lg" accept="image/*"></label><label class="f"><span>পরিচালকের স্বাক্ষর (সাদা ব্যাকগ্রাউন্ডে ছবি)</span><input type="file" id="sg" accept="image/*"></label></div>
    ${s.logo ? `<img src="${s.logo}" style="height:40px">` : ''} ${s.sign ? `<img src="${s.sign}" style="height:40px">` : ''}
-   <h3 style="margin-top:16px">SMS টেমপ্লেট</h3><label class="f"><span><input type="checkbox" name="autoSmsAbsent" ${s.autoSmsAbsent ? 'checked' : ''}> হাজিরা সেভ করলে অনুপস্থিতদের অভিভাবকের কাছে স্বয়ংক্রিয় SMS যাবে</span></label>
-   ${TA('অনুপস্থিতি ({name} {date} {batch} {center})', 'tplAbsent', s.tplAbsent || 'আপনার সন্তান {name} আজ {date} ক্লাসে অনুপস্থিত ছিল। — {center}')}${TA('বকেয়া রিমাইন্ডার ({name} {due} {batch} {center})', 'tplDue', s.tplDue || 'প্রিয় অভিভাবক, {name} এর বকেয়া {due} টাকা। অনুগ্রহ করে পরিশোধ করুন। — {center}')}${TA('রেজাল্ট ({name} {exam} {total} {gpa} {pos} {status} {center})', 'tplResult', s.tplResult || '{name} এর {exam} ফলাফল: মোট {total}, GPA {gpa}, পজিশন {pos}, {status}। — {center}')}
-   <h3 style="margin-top:16px">SMS গেটওয়ে</h3><p class="mut">URL এ {key} {sender} {number} {message} বসবে। উদাহরণ (BulkSMSBD): https://bulksmsbd.net/api/smsapi?api_key={key}&type=text&number={number}&senderid={sender}&message={message}</p>
-   ${F('গেটওয়ে URL (GET)', 'url', g.url || '')}<div class="grid">${F('API Key', 'key', g.key || '')}${F('Sender ID', 'sender', g.sender || '')}</div>
    <div class="acts"><button class="btn pri">সেভ করুন</button></div></form>`;
   const pend = {};
   $('#lg').onchange = async e => pend.logo = await shrinkImage(e.target.files[0], 200, 200, .85);
   $('#sg').onchange = async e => pend.sign = await shrinkImage(e.target.files[0], 300, 120, .85);
   $('#sf').onsubmit = e => { e.preventDefault(); const d = fd(e.target);
-    save('settings', 'main', { name: d.name, slogan: d.slogan || '', address: d.address, phone: d.phone, director: d.director, autoSmsAbsent: !!d.autoSmsAbsent, tplAbsent: d.tplAbsent, tplDue: d.tplDue, tplResult: d.tplResult, ...pend });
-    S.sms = { url: d.url.trim(), key: d.key.trim(), sender: d.sender.trim(), defaultPassword: (d.defaultPassword || '').trim(), idYear: String(d.idYear || '').replace(/\D/g, '').slice(0, 2) }; save('settings', 'sms', S.sms); toast('সেটিংস সেভ হয়েছে') };
+    save('settings', 'main', { name: d.name, slogan: d.slogan || '', address: d.address, phone: d.phone, director: d.director, ...pend });
+    S.sms = { idYear: String(d.idYear || '').replace(/\D/g, '').slice(0, 2) }; save('settings', 'sms', S.sms); toast('সেটিংস সেভ হয়েছে') };
 };
 
 /* ================= student / parent portal ================= */
@@ -401,7 +369,7 @@ function startApp(prof) {
   }, e => { console.warn('perms', e.code); if (!S._nav) { S._nav = 1; go(home()) } });
   if (['teacher', 'senior_teacher', 'student'].includes(S.role)) setTimeout(() => { if (!S._nav) { S._nav = 1; go(home()) } }, 4000);
   col('settings').doc('main').onSnapshot(s => { S.settings = s.exists ? s.data() : {}; buildMenu() }, err);
-  if (has('admin', 'accountant', 'operator')) col('settings').doc('sms').onSnapshot(s => { S.sms = s.exists ? s.data() : {}; processPending() }, err);
+  if (has('admin', 'accountant', 'operator')) col('settings').doc('sms').onSnapshot(s => { S.sms = s.exists ? s.data() : {} }, err);
   buildMenu(); if (!['teacher', 'senior_teacher', 'student'].includes(S.role)) { S._nav = 1; go('dashboard') }
 }
 // boot() app3.js থেকে চালু হয়

@@ -62,7 +62,7 @@ service cloud.firestore {
     }
 
     match /staff/{id} {
-      allow read: if isR(['admin', 'manager', 'accountant', 'operator']);
+      allow read: if isR(['admin', 'manager', 'accountant', 'operator']) || (ok() && id == prof().staffId);
       allow write: if adm();
     }
 

@@ -5,7 +5,7 @@
   const ORD = n => n <= 0 ? '—' : n === 1 ? '১ম' : n === 2 ? '২য়' : n === 3 ? '৩য়' : n === 4 ? '৪র্থ' : n === 5 ? '৫ম' : n === 6 ? '৬ষ্ঠ' : n <= 10 ? bn(n) + 'ম' : bn(n) + 'তম';
   window.ORD = ORD;
   const byMerit = rows => rows.slice().sort((a, b) => (b.entered - a.entered) || ((a.pos || 1e9) - (b.pos || 1e9)) || num(a.s.roll) - num(b.s.roll));
-  const canMake = () => has('admin') || isTeacherRole();
+  const canMake = () => has('admin');
   const passOf = full => Math.ceil(num(full) * 0.33);
   const TYPES = { weekly: 'সাপ্তাহিক', classtest: 'ক্লাসটেস্ট', halfmodel: 'অর্ধ বার্ষিক মডেলটেস্ট', annualmodel: 'বার্ষিক মডেলটেস্ট' };
   const OLD_TYPES = { monthly: 'মাসিক', model: 'মডেল টেস্ট', annual: 'বার্ষিক' }; /* আগের পরীক্ষাগুলোর জন্য */
@@ -110,7 +110,7 @@
       const rows = byMerit(calcResults(e, examStudents(e), await getAll('marks', ['examId', '==', e.id]))); S._res = { e, rows }; const view = isTeacherRole(), pass = rows.filter(r => r.status === 'পাস').length, n1 = e.subjects.length === 1;
       const flat = rows.filter(r => r.entered);
       $('#ro').innerHTML = `<div class="cards"><div class="card"><div class="n">${bn(rows.length)}</div><div class="l">পরীক্ষার্থী</div></div><div class="card"><div class="n">${bn(pass)}</div><div class="l">পাস</div></div><div class="card red"><div class="n">${bn(rows.length - pass)}</div><div class="l">ফেল/অনুপস্থিত</div></div></div>
-       <div class="bar">${permOK('marks') ? '<button class="btn" data-act="toMarks" data-id="' + e.id + '">✏ নম্বর সংশোধন</button>' : ''}${view ? '' : `${n1 ? `<button class="btn pri" data-act="printB" data-i="0">🖨 রেজাল্ট শিট (পোর্ট্রেট)</button><button class="btn" data-act="printB2" data-i="0">🖨 A4 এ ২ কপি পাশাপাশি (কাগজ বাঁচাতে)</button>` : `<button class="btn" data-act="printA">🖨 সামষ্টিক শিট</button>${e.subjects.map((s, i) => `<button class="btn" data-act="printB" data-i="${i}">🖨 ${esc(s.name)}</button>`).join('')}`}<button class="btn" data-act="cardsAll">🖨 সব রেজাল্ট কার্ড</button><button class="btn" data-act="pubRes">📤 শিক্ষার্থী পোর্টালে প্রকাশ</button>${has('admin', 'operator', 'accountant') ? '<button class="btn" data-act="resSms">📨 SMS</button>' : ''}`}</div>` +
+       <div class="bar">${permOK('marks') ? '<button class="btn" data-act="toMarks" data-id="' + e.id + '">✏ নম্বর সংশোধন</button>' : ''}${view ? '' : `${n1 ? `<button class="btn pri" data-act="printB" data-i="0">🖨 রেজাল্ট শিট (পোর্ট্রেট)</button><button class="btn" data-act="printB2" data-i="0">🖨 A4 এ ২ কপি পাশাপাশি (কাগজ বাঁচাতে)</button>` : `<button class="btn" data-act="printA">🖨 সামষ্টিক শিট</button>${e.subjects.map((s, i) => `<button class="btn" data-act="printB" data-i="${i}">🖨 ${esc(s.name)}</button>`).join('')}`}<button class="btn" data-act="cardsAll">🖨 সব রেজাল্ট কার্ড</button><button class="btn" data-act="pubRes">📤 শিক্ষার্থী পোর্টালে প্রকাশ</button>`}</div>` +
         (view ? '' : TBAR('rst', 'ফলাফল - ' + e.name)) + TB('rst', ['রোল', 'নাম', ...e.subjects.flatMap(s => [esc(s.name), 'GP']), 'মোট', 'GPA', 'গ্রেড', 'মেধাস্থান', ...(view ? [] : ['~'])], rows.map((r, i) => [bn(r.s.roll || ''), esc(r.s.name), ...e.subjects.flatMap((s, k) => [r.sc[s.name] !== undefined ? bn(num(r.sc[s.name])) : '—', bn(r.gps[k])]), r.entered ? bn(r.tot) + '/' + bn(r.full) : '—', r.entered ? bn(r.gpa.toFixed(2)) : '—', r.status === 'পাস' ? `<span class="pill g">${r.grade}</span>` : `<span class="pill r">${r.grade === '—' ? 'অনুপস্থিত' : 'F'}</span>`, r.entered ? ORD(r.pos) : '—', ...(view ? [] : [`~<button class="btn sm" data-act="card1" data-i="${i}">🖨 কার্ড</button> <a class="btn sm" target="_blank" href="https://wa.me/${normPhone(r.s.guardianPhone)}?text=${encodeURIComponent(resText(e, r))}">WhatsApp</a>`])]));
     };
     $('#rg').onclick = load; if (pre) { $('#xs').value = pre; load() }
@@ -122,7 +122,6 @@
   A.card1 = d => { const { e, rows } = S._res; printHtml(resultCard(e, rows[+d.i])) };
   A.cardsAll = () => { const { e, rows } = S._res; printHtml(rows.map(r => resultCard(e, r)).join('')) };
   A.pubRes = () => { const { e, rows } = S._res; saveMany('results', rows.filter(r => r.entered).map(r => ({ id: `${e.id}_${r.s.id}`, data: { examId: e.id, studentId: r.s.id, examName: e.name, date: e.date, scores: r.sc, total: r.tot, full: r.full, pct: +r.pct.toFixed(1), gpa: r.gpa, grade: r.grade, pos: r.pos, status: r.status } })), 'রেজাল্ট প্রকাশ: ' + e.name); save('exams', e.id, { published: true }); toast('রেজাল্ট প্রকাশিত হয়েছে') };
-  A.resSms = () => { const { e, rows } = S._res; if (confirm(`${bn(rows.length)} জন অভিভাবককে রেজাল্ট SMS পাঠাবেন?`)) queueSms(rows.map(r => ({ number: r.s.guardianPhone, name: r.s.name, message: fill(S.settings.tplResult || '{name} এর {exam} ফলাফল: মোট {total}, GPA {gpa}, মেধাস্থান {pos}, {status}। — {center}', { name: r.s.name, exam: e.name, total: r.tot + '/' + r.full, gpa: r.gpa.toFixed(2), pos: r.pos, status: r.status, center: S.settings.name || '' }) })), 'result') };
 
   const need = ['app.js', 'app2.js', 'app3.js', 'app4.js', 'app6.js', 'app5.js'], miss = need.filter(f => !(window.__parts || []).includes(f));
   if (miss.length) { document.body.insertAdjacentHTML('afterbegin', `<div style="position:fixed;z-index:99999;top:0;left:0;right:0;background:#b00020;color:#fff;padding:12px;font-size:15px">⚠ পুরনো ফাইল লোড হচ্ছে: ${miss.join(', ')} — GitHub-এ এই ফাইল(গুলো) নতুনটা দিয়ে বদলান, ২ মিনিট পর পেজ রিফ্রেশ করুন।</div>`) }
@@ -131,6 +130,9 @@
     e.preventDefault(); $('#lerr').textContent = ''; const id = String($('#lu').value).trim().toLowerCase().replace(/\s+/g, ''); let v = 1;
     try { if (!id.includes('@') && navigator.onLine) { const d = await col('loginMap').doc(id).get(); if (d.exists) v = d.data().v || 1 } } catch (_) {}
     const email = id.includes('@') ? id : (v > 1 ? `${id}.v${v}@coaching.local` : `${id}@coaching.local`);
-    try { await auth.signInWithEmailAndPassword(email, $('#lp').value) } catch (er) { $('#lerr').textContent = 'লগইন ব্যর্থ: আইডি/পাসওয়ার্ড বা ইন্টারনেট চেক করুন' }
+    try { await auth.signInWithEmailAndPassword(email, $('#lp').value) } catch (er) {
+      /* পুরনো শিক্ষার্থী লগইন (শুধু ৬ অঙ্ক) এর জন্য: S সহ লিখলেও ঢুকবে */
+      let ok = false; if (/^s\d{6}$/.test(id)) { try { await auth.signInWithEmailAndPassword(id.slice(1) + '@coaching.local', $('#lp').value); ok = true } catch (_) {} }
+      if (!ok) $('#lerr').textContent = 'লগইন ব্যর্থ: আইডি/পাসওয়ার্ড বা ইন্টারনেট চেক করুন' }
   };
 })();
