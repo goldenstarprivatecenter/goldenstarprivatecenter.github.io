@@ -342,8 +342,8 @@ const DAYS_FULL = ['শনিবার', 'রবিবার', 'সোমবা�
 const dayOfDate = d => ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'][new Date(d + 'T00:00:00').getDay()];
 const isOffDay = (b, d) => !!((((b.routine || {}).days || {})[dayOfDate(d)]) || {}).off;
 function batchForm(b = {}) {
-  modal(b.id ? 'ব্যাচ সম্পাদনা' : 'নতুন ব্যাচ', `<div class="grid">${F('ব্যাচের নাম * (যেমন: ৩য় (ক))', 'name', b.name, 'text', 'required')}${F('শাখা/শিফট (যেমন: সকাল শাখা)', 'shift', b.shift)}${SEL('অবস্থা', 'status', [['active', 'চালু'], ['inactive', 'বন্ধ']], b.status || 'active')}</div>`,
-    async d => { if (!d.name.trim()) throw new Error('নাম দিন'); save('batches', b.id, { name: d.name.trim(), shift: d.shift, status: d.status }) });
+  modal(b.id ? 'ব্যাচ সম্পাদনা' : 'নতুন ব্যাচ', `<div class="grid">${F('ব্যাচের নাম * (যেমন: ক)', 'name', b.name, 'text', 'required')}${SEL('অবস্থা', 'status', [['active', 'চালু'], ['inactive', 'বন্ধ']], b.status || 'active')}</div>`,
+    async d => { if (!d.name.trim()) throw new Error('নাম দিন'); save('batches', b.id, { name: d.name.trim(), status: d.status }) });
 }
 A.newBatch = () => batchForm(); A.editBatch = d => batchForm(byId(S.batches, d.id));
 A.delBatch = d => { remove('batches', d.id, 'ব্যাচ মুছবেন? (শিক্ষার্থীরা থেকে যাবে, শুধু ব্যাচ মুছবে)') };
@@ -382,8 +382,8 @@ P.batches = () => {
   const canEdit = has('admin');
   main().innerHTML = `<div class="tabs"><button class="tab ${isTeacherRole() ? '' : 'on'}" data-tab="b" ${isTeacherRole() ? 'hidden' : ''}>ব্যাচ</button><button class="tab ${isTeacherRole() ? 'on' : ''}" data-tab="r">ক্লাস রুটিন</button></div><div id="tabc"></div>`;
   const batchTab = () => {
-    const draw = () => $('#tabc').innerHTML = (canEdit ? '<div class="bar"><button class="btn pri" data-act="newBatch">+ নতুন ব্যাচ</button></div>' : '') + TBAR('bt', 'ব্যাচ তালিকা') + TB('bt', ['ব্যাচ', 'শাখা', 'শিক্ষার্থী', 'সাপ্তাহিক ছুটি', '~'],
-      S.batches.map(b => [esc(b.name), esc(b.shift || ''), bn(activeStudents().filter(s => s.batchId === b.id).length), DAYS_FULL.filter(d => (((b.routine || {}).days || {})[d] || {}).off).join(', ') || '-',
+    const draw = () => $('#tabc').innerHTML = (canEdit ? '<div class="bar"><button class="btn pri" data-act="newBatch">+ নতুন ব্যাচ</button></div>' : '') + TBAR('bt', 'ব্যাচ তালিকা') + TB('bt', ['ব্যাচ', 'শিক্ষার্থী', 'সাপ্তাহিক ছুটি', '~'],
+      S.batches.map(b => [esc(b.name), bn(activeStudents().filter(s => s.batchId === b.id).length), DAYS_FULL.filter(d => (((b.routine || {}).days || {})[d] || {}).off).join(', ') || '-',
         canEdit ? `~<button class="btn sm" data-act="editBatch" data-id="${b.id}">এডিট</button> <button class="btn sm" data-act="editRoutine" data-id="${b.id}">📅 রুটিন</button> <button class="btn sm red" data-act="delBatch" data-id="${b.id}">✕</button>` : '~']));
     draw(); S.refresh = draw;
   };

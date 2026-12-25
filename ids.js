@@ -297,6 +297,5 @@
   const _set = P.settings;
   P.settings = async () => {
     await _set();
-    if (S.role === 'admin') main().insertAdjacentHTML('beforeend', '<div class="panel"><h3>🆔 পুরনো আইডিতে S / T যোগ করুন</h3><p class="mut">শিক্ষার্থীর আইডির আগে S এবং স্টাফের জন্য নতুন T আইডি দিতে একবার চালান। নতুন ভর্তি/স্টাফ নিজে থেকেই নতুন নিয়মে আইডি পায়।</p><button class="btn" data-act="migrateIds">আইডি আপডেট করুন</button></div>');
   };
 })();

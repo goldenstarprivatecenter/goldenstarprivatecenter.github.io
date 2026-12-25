@@ -15,12 +15,13 @@
   window.exTitle = e => exTitle(e);
   const exTitle = e => {
     const b = byId(S.batches, e.batchId) || {}; const cls = (e.grade && ORDN[e.grade]) ? ORDN[e.grade] + ' শ্রেণির' : '';
-    const sh = String(b.shift || '').replace(/\s*(শাখা|শিফট|ব্যাচ)\s*$/, '').trim(), tl = typeLabel(e), given = e.autoName ? '' : String(e.name || '').trim();
+    const sh = String(b.name || '').replace(/\s*ব্যাচ\s*$/, '').trim(), tl = typeLabel(e), given = e.autoName ? '' : String(e.name || '').trim();
     let mid;
     if (isModel(e)) mid = given ? given + ' পরীক্ষার ফলাফল' : (tl || 'পরীক্ষা') + (/টেস্ট$/.test(tl) ? 'ের ফলাফল' : ' পরীক্ষার ফলাফল');
     else mid = (sh ? sh + ' ব্যাচের ' : '') + (e.type === 'classtest' ? 'ক্লাসটেস্টের ফলাফল' : (tl ? tl + ' ' : '') + 'পরীক্ষার ফলাফল');
-    return [cls, mid].filter(Boolean).join(' ');
+    return [cls, mid].filter(Boolean).join(' ') + (isModel(e) && e.seq ? ' (' + bn(e.seq) + ')' : '');
   };
+  const exLabel = e => exTitle(e) + (e.date ? ' (' + fmtDate(e.date) + ')' : '');
   const DEF_MODEL = 'বাংলা,100\nইংরেজি,100\nগণিত,100\nবাংলাদেশ ও বিশ্বপরিচয়,100\nবিজ্ঞান,100\nইসলাম ও নৈতিক শিক্ষা,100\nড্রয়িং ও কম্পিউটার,50', DEF_WEEK = 'বাংলা,20';
   const statTxt = e => isModel(e) ? (isFinal(e) ? 'ফাইনাল' : 'চেকিং চলছে') + (e.published ? ' · প্রকাশিত' : '') : (e.published ? 'প্রকাশিত' : 'চূড়ান্ত');
   const statPill = e => `<span class="pill ${isFinal(e) ? (e.published ? 'g' : '') : 'r'}">${statTxt(e)}</span>`;
@@ -31,7 +32,7 @@
     return `<select id="xty"><option value="">সব ধরন</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><select id="xgr"><option value="">সব শ্রেণি</option>${GRADES.map(g => `<option value="${g}">${ORDN[g]} শ্রেণি</option>`).join('')}</select><input id="xq" placeholder="খুঁজুন…" style="width:120px"><select id="xs"></select>` };
   const exFill = pre => { const ty = $('#xty').value, gr = $('#xgr').value, q = $('#xq').value.trim(); const cur = pre || $('#xs').value;
     const l = S._ex.filter(e => (!ty || e.type === ty) && (!gr || String(e.grade) === gr) && (!q || (exTitle(e) + ' ' + (e.name || '') + (e.date || '')).includes(q)));
-    $('#xs').innerHTML = opt(l.map(e => [e.id, exTitle(e) + ' (' + fmtDate(e.date) + ')']), cur, '— পরীক্ষা বাছাই —') };
+    $('#xs').innerHTML = opt(l.map(e => [e.id, exLabel(e)]), cur, '— পরীক্ষা বাছাই —') };
   const exWire = pre => { ['#xty', '#xgr'].forEach(i => $(i).onchange = () => exFill()); $('#xq').oninput = () => exFill(); exFill(pre) };
   window.exSel = exSel; window.exWire = exWire;
 
@@ -39,17 +40,17 @@
   examForm = function (e = {}) {
     if (!canMake()) return toast('পরীক্ষা তৈরির অনুমতি নেই', 1);
     const subs = (e.subjects || []).map(s => `${s.name},${s.full}`).join('\n'), t0 = e.type || 'weekly';
-    const m = modal(e.id ? 'পরীক্ষা সম্পাদনা' : 'নতুন পরীক্ষা', `<div class="grid">${SEL('ধরন', 'type', Object.entries(TYPES), t0)}${F('পরীক্ষার নাম (ঐচ্ছিক — মডেলটেস্টে ব্যবহার করুন)', 'name', e.autoName ? '' : e.name)}${F('তারিখ', 'date', e.date || today(), 'date')}${SEL('শ্রেণি *', 'grade', GRADES.map(g => [String(g), ORDN[g] + ' শ্রেণি']), e.grade ? String(e.grade) : '', '— শ্রেণি বাছাই —', 'required')}<div id="bwrap">${SEL('ব্যাচ * (সাপ্তাহিক/ক্লাসটেস্টে)', 'batchId', S.batches.map(b => [b.id, b.name]), e.batchId, '— ব্যাচ বাছাই —')}</div>${F('নিরীক্ষক', 'invigilator', e.invigilator)}</div>
+    const m = modal(e.id ? 'পরীক্ষা সম্পাদনা' : 'নতুন পরীক্ষা', `<div class="grid">${SEL('ধরন', 'type', Object.entries(TYPES), t0)}${F('তারিখ (ঐচ্ছিক — মডেলটেস্টে খালি রাখুন)', 'date', e.id ? (e.date || '') : (t0 === 'weekly' ? today() : ''), 'date')}<div id="swrap">${F('মডেলটেস্টের ক্রম (যেমন: ১, ২)', 'seq', e.seq || '', 'number', 'min="1"')}</div>${SEL('শ্রেণি *', 'grade', GRADES.map(g => [String(g), ORDN[g] + ' শ্রেণি']), e.grade ? String(e.grade) : '', '— শ্রেণি বাছাই —', 'required')}<div id="bwrap">${SEL('ব্যাচ * (সাপ্তাহিক/ক্লাসটেস্টে)', 'batchId', S.batches.map(b => [b.id, b.name]), e.batchId, '— ব্যাচ বাছাই —')}</div>${F('নিরীক্ষক', 'invigilator', e.invigilator)}</div>
      <p class="mut" id="thint"></p>${TA('বিষয়, পূর্ণমান (প্রতি লাইনে একটি)', 'subjects', subs || (isModel({ type: t0 }) ? DEF_MODEL : DEF_WEEK), 'rows="8" required')}<p class="mut">পাস নম্বর = পূর্ণমানের ৩৩%। শিক্ষার্থীর তালিকা মাস্টার তালিকা থেকে নিজে থেকে আসবে।</p>${TA('সিলেবাস', 'syllabus', e.syllabus)}`,
       async d => {
         const model = isModel({ type: d.type }), subjects = d.subjects.split('\n').map(l => l.split(/[,،]/).map(x => x.trim())).filter(a => a[0]).map(a => ({ name: a[0], full: num(a[1]) || 100, pass: passOf(num(a[1]) || 100) }));
         if (!subjects.length) throw new Error('বিষয় দিন'); if (!d.grade) throw new Error('শ্রেণি বাছাই করুন');
         if (!model) { if (!d.batchId) throw new Error('ব্যাচ বাছাই করুন'); if (subjects.length !== 1) throw new Error('সাপ্তাহিক/ক্লাসটেস্টে একটি বিষয় দিন') }
-        const nm = d.name.trim(), batchId = model ? '' : d.batchId, data = { name: nm || (d.grade + ' ' + (TYPES[d.type] || '')), autoName: !nm, grade: d.grade, type: d.type, date: d.date, batchId, invigilator: d.invigilator, subjects, syllabus: d.syllabus };
+        const batchId = model ? '' : d.batchId, data = { name: d.grade + ' ' + (TYPES[d.type] || ''), autoName: true, grade: d.grade, type: d.type, date: d.date || '', seq: model ? (num(d.seq) || '') : '', batchId, invigilator: d.invigilator, subjects, syllabus: d.syllabus };
         if (!e.id) data.status = model ? 'checking' : 'final'; else if (!model && !e.status) data.status = 'final';
         save('exams', e.id, data); setTimeout(() => S.refresh && S.refresh(), 600)
       }, { wide: true });
-    const sync = ch => { const md = isModel({ type: m.querySelector('[name=type]').value }); $('#bwrap', m).style.display = md ? 'none' : ''; $('#thint', m).textContent = md ? 'মডেলটেস্ট: এই শ্রেণির সব ব্যাচের শিক্ষার্থী একসাথে এক শিটে আসবে। প্রথমে "চেকিং চলছে", পরে এডমিন/ম্যানেজার ফাইনাল করবেন।' : 'সাপ্তাহিক/ক্লাসটেস্ট: একটি ব্যাচ ও একটি বিষয়।'; const ta = m.querySelector('[name=subjects]'); if (ch && (ta.value === DEF_MODEL || ta.value === DEF_WEEK)) ta.value = md ? DEF_MODEL : DEF_WEEK };
+    const sync = ch => { const md = isModel({ type: m.querySelector('[name=type]').value }); $('#bwrap', m).style.display = md ? 'none' : ''; $('#swrap', m).style.display = md ? '' : 'none'; $('#thint', m).textContent = md ? 'মডেলটেস্ট: নম্বর ও হাজিরা শিট ব্যাচ ধরে আলাদা হবে, ফাইনাল রেজাল্ট এই শ্রেণির সব ব্যাচ মিলিয়ে একসাথে। প্রথমে "চেকিং চলছে", পরে এডমিন/ম্যানেজার ফাইনাল করবেন।' : 'সাপ্তাহিক/ক্লাসটেস্ট: একটি ব্যাচ ও একটি বিষয়।'; const ta = m.querySelector('[name=subjects]'); if (ch && (ta.value === DEF_MODEL || ta.value === DEF_WEEK)) ta.value = md ? DEF_MODEL : DEF_WEEK };
     m.querySelector('[name=type]').onchange = () => sync(1); sync(0);
   };
   A.newExam = () => examForm(); A.editExam = d => examForm(S._ex.find(x => x.id === d.id));
@@ -126,20 +127,24 @@
   /* ---------- নম্বর এন্ট্রি / সংশোধন (শিক্ষক-স্টাফও) ---------- */
   P.marks = async pre => {
     main().innerHTML = `<div class="bar">${await exSel(pre)}<button class="btn pri" id="xg">লোড</button></div><div id="xo"></div>`; exWire(pre);
-    const load = async () => {
+    const load = async bsel => {
       const e = byId(S._ex, $('#xs').value); if (!e) return toast('পরীক্ষা বাছাই করুন', 1);
-      const studs = examStudents(e), mk = Object.fromEntries((await getAll('marks', ['examId', '==', e.id])).map(m => [m.studentId, m.scores || {}])), multiB = !e.batchId;
-      $('#xo').innerHTML = `<p class="mut"><b>${esc(exTitle(e))}</b> · ${statTxt(e)} · শিক্ষার্থী: ${bn(studs.length)} জন। অনুপস্থিত হলে ঘর ফাঁকা রাখুন। ভুল থাকলে ঠিক করে আবার "সেভ করুন" চাপুন${e.published ? ' (প্রকাশিত রেজাল্ট নিজে থেকে নতুন হবে)' : ''}। Enter চাপলে নিচের ঘরে যাবে।</p><div class="tw"><table id="mt"><thead><tr><th>ক্রম</th><th>আইডি</th><th>নাম</th>${multiB ? '<th>ব্যাচ</th>' : ''}${e.subjects.map(s => `<th>${esc(s.name)} (${bn(s.full)})</th>`).join('')}</tr></thead><tbody>${studs.map((s, n) => `<tr data-sid="${s.id}"><td>${bn(n + 1)}</td><td>${esc(s.stdId || '')}</td><td>${esc(s.name)}</td>${multiB ? `<td>${esc(shortB(s.batchId))}</td>` : ''}${e.subjects.map((su, i) => `<td><input type="number" step="0.01" min="0" max="${su.full}" data-i="${i}" value="${mk[s.id] && mk[s.id][su.name] !== undefined ? mk[s.id][su.name] : ''}" style="width:90px"></td>`).join('')}</tr>`).join('') || '<tr><td colspan="9" class="mut">এই পরীক্ষার জন্য শিক্ষার্থী নেই (শ্রেণি/ব্যাচ মিলিয়ে দেখুন)</td></tr>'}</tbody></table></div><div class="acts"><button class="btn pri" id="xsave">সেভ করুন</button></div>`;
+      const all = examStudents(e), mkDocs = await getAll('marks', ['examId', '==', e.id]), mk = Object.fromEntries(mkDocs.map(m => [m.studentId, m.scores || {}])), multiB = !e.batchId;
+      const bsel2 = multiB ? (bsel || '') : '', studs = bsel2 ? all.filter(s => s.batchId === bsel2) : all;
+      const bch = multiB ? [...new Set(all.map(s => s.batchId))] : [];
+      $('#xo').innerHTML = `${multiB ? `<div class="bar"><b>ব্যাচ:</b> <select id="xbs"><option value="">সব ব্যাচ একসাথে</option>${bch.map(b => `<option value="${b}"${b === bsel2 ? ' selected' : ''}>${esc(batchName(b))}</option>`).join('')}</select> <span class="mut">নম্বর ব্যাচ ধরে আলাদা এন্ট্রি করুন; ফাইনাল রেজাল্ট সব ব্যাচ মিলিয়ে হবে।</span></div>` : ''}<p class="mut"><b>${esc(exTitle(e))}</b> · ${statTxt(e)} · শিক্ষার্থী: ${bn(studs.length)} জন। অনুপস্থিত হলে ঘর ফাঁকা রাখুন। ভুল থাকলে ঠিক করে আবার "সেভ করুন" চাপুন${e.published ? ' (প্রকাশিত রেজাল্ট নিজে থেকে নতুন হবে)' : ''}। Enter চাপলে নিচের ঘরে যাবে।</p><div class="tw"><table id="mt"><thead><tr><th>ক্রম</th><th>আইডি</th><th>নাম</th>${multiB ? '<th>ব্যাচ</th>' : ''}${e.subjects.map(s => `<th>${esc(s.name)} (${bn(s.full)})</th>`).join('')}</tr></thead><tbody>${studs.map((s, n) => `<tr data-sid="${s.id}"><td>${bn(n + 1)}</td><td>${esc(s.stdId || '')}</td><td>${esc(s.name)}</td>${multiB ? `<td>${esc(shortB(s.batchId))}</td>` : ''}${e.subjects.map((su, i) => `<td><input type="number" step="0.01" min="0" max="${su.full}" data-i="${i}" value="${mk[s.id] && mk[s.id][su.name] !== undefined ? mk[s.id][su.name] : ''}" style="width:90px"></td>`).join('')}</tr>`).join('') || '<tr><td colspan="9" class="mut">এই পরীক্ষার জন্য শিক্ষার্থী নেই (শ্রেণি/ব্যাচ মিলিয়ে দেখুন)</td></tr>'}</tbody></table></div><div class="acts"><button class="btn pri" id="xsave">সেভ করুন</button></div>`;
+      if ($('#xbs')) $('#xbs').onchange = ev => load(ev.target.value);
       $('#mt').addEventListener('keydown', ev => { if (ev.key !== 'Enter' || ev.target.tagName !== 'INPUT') return; ev.preventDefault(); const tr = ev.target.closest('tr').nextElementSibling; if (tr) { const n = $(`input[data-i="${ev.target.dataset.i}"]`, tr); if (n) n.focus() } });
       $('#xsave').onclick = () => {
         const bad = $$('#mt input').find(i => i.value !== '' && num(i.value) > e.subjects[+i.dataset.i].full); if (bad) { bad.focus(); return toast('পূর্ণমানের বেশি নম্বর দেওয়া যাবে না', 1) }
         const docs = []; $$('#mt tbody tr[data-sid]').forEach(tr => { const sc = {}; $$('input', tr).forEach(i => { if (i.value !== '') sc[e.subjects[+i.dataset.i].name] = num(i.value) }); if (Object.keys(sc).length || mk[tr.dataset.sid]) docs.push({ id: `${e.id}_${tr.dataset.sid}`, data: { examId: e.id, studentId: tr.dataset.sid, scores: sc, by: S.user.name } }) });
         saveMany('marks', docs, 'নম্বর: ' + exTitle(e));
-        if (e.published && isFinal(e)) { writeRes(e, calcResults(e, studs, docs.map(d => d.data))) }
+        docs.forEach(d => { mk[d.data.studentId] = d.data.scores });
+        if (e.published && isFinal(e)) { writeRes(e, calcResults(e, all, Object.entries(mk).map(([studentId, scores]) => ({ studentId, scores })))) }
         toast('নম্বর সেভ হয়েছে');
       };
     };
-    $('#xg').onclick = load; if (pre) { $('#xs').value = pre; load() }
+    $('#xg').onclick = () => load(); if (pre) { $('#xs').value = pre; load() }
   };
 
   /* ---------- রেজাল্ট পেজ ---------- */
@@ -168,6 +173,14 @@
   A.unfinal = () => { const { e, all } = S._res; if (!canMake()) return; if (!confirm('ফাইনাল বাতিল করবেন? রেজাল্ট আবার "চেকিং" অবস্থায় যাবে ও শিক্ষার্থীদের কাছ থেকে লুকিয়ে যাবে।')) return; hideRes(e, all); save('exams', e.id, { status: 'checking', published: false }); toast('ফাইনাল বাতিল হয়েছে'); setTimeout(() => go('results', e.id), 500) };
   A.pubRes = () => { const { e, all } = S._res; if (!canMake() || !isFinal(e)) return toast('আগে ফাইনাল করুন', 1); writeRes({ ...e, published: false }, all); toast('রেজাল্ট প্রকাশিত হয়েছে'); setTimeout(() => go('results', e.id), 600) };
   A.unpubRes = () => { const { e, all } = S._res; if (!canMake()) return; if (!confirm('প্রকাশ বন্ধ করবেন? শিক্ষার্থীরা আর দেখবে না।')) return; hideRes(e, all); save('exams', e.id, { published: false }); toast('প্রকাশ বন্ধ হয়েছে'); setTimeout(() => go('results', e.id), 500) };
+
+  /* মডেলটেস্টে ব্যাচ ধরে আলাদা অ্যাডমিট কার্ড ও হাজিরা শিট */
+  const withBatch = fn => d => {
+    const e = (S._ex || []).find(x => x.id === d.id); if (!e || e.batchId || !isModel(e)) return fn(d);
+    const bch = [...new Set(examStudents(e).map(s => s.batchId))];
+    modal('ব্যাচ বাছাই করুন', SEL('কোন ব্যাচের জন্য', 'b', bch.map(b => [b, batchName(b)]), '', 'সব ব্যাচ একসাথে'), f => { const orig = S._ex; closeModal(); S._ex = orig.map(x => x.id === e.id ? { ...e, batchId: f.b } : x); try { fn(d) } finally { S._ex = orig } return false }, { saveText: 'এগিয়ে যান' });
+  };
+  A.admit = withBatch(A.admit); A.examAtt = withBatch(A.examAtt);
 
   const need = ['app.js', 'app2.js', 'app3.js', 'app4.js', 'app6.js', 'ids.js', 'cert.js', 'app5.js'], miss = need.filter(f => !(window.__parts || []).includes(f));
   if (miss.length) { document.body.insertAdjacentHTML('afterbegin', `<div style="position:fixed;z-index:99999;top:0;left:0;right:0;background:#b00020;color:#fff;padding:12px;font-size:15px">⚠ পুরনো ফাইল লোড হচ্ছে: ${miss.join(', ')} — GitHub-এ এই ফাইল(গুলো) নতুনটা দিয়ে বদলান, ২ মিনিট পর পেজ রিফ্রেশ করুন।</div>`) }
