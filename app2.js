@@ -189,7 +189,7 @@ function examForm(e = {}) {
 }
 A.newExam = () => examForm(); A.editExam = d => examForm(S._ex.find(x => x.id === d.id));
 A.delExam = d => { if (remove('exams', d.id, 'পরীক্ষা মুছবেন?')) setTimeout(() => S.refresh && S.refresh(), 600) };
-const examStudents = e => activeStudents().filter(s => !e.batchId || s.batchId === e.batchId).sort((a, b) => (a.batchId || '').localeCompare(b.batchId || '') || byRoll(a, b));
+const examStudents = e => { const bi = id => { const i = S.batches.findIndex(b => b.id === id); return i < 0 ? 999 : i }; return activeStudents().filter(s => (!e.batchId || s.batchId === e.batchId) && (!e.grade || String(s.grade) === String(e.grade))).sort((a, b) => bi(a.batchId) - bi(b.batchId) || byRoll(a, b)) };
 A.admit = d => {
   const e = S._ex.find(x => x.id === d.id); const list = examStudents(e); if (!list.length) return toast('শিক্ষার্থী নেই', 1);
   printHtml(list.map(s => `<div class="pb" style="height:120mm">${centerHead('প্রবেশপত্র (Admit Card)')}<p style="font-size:16px">পরীক্ষা: <b>${esc(e.name)}</b> · তারিখ: ${fmtDate(e.date)} ${e.time ? '· সময়: ' + t12(e.time) : ''}</p><div style="display:flex;gap:14px">${s.photo ? `<img src="${s.photo}" style="width:28mm;height:34mm;object-fit:cover;border:1px solid #000">` : ''}<div style="line-height:1.9">নাম: <b>${esc(s.name)}</b><br>আইডি: ${s.stdId} · রোল: ${bn(s.roll || '')}<br>ব্যাচ: ${esc(batchName(s.batchId))}<br>বিষয়: ${esc((e.subjects || []).map(x => x.name).join(', '))}</div></div>${e.syllabus ? `<p style="font-size:12px">সিলেবাস: ${esc(e.syllabus)}</p>` : ''}${sigBlock('পরীক্ষার্থীর স্বাক্ষর', 'পরিচালক')}</div>`).join(''));

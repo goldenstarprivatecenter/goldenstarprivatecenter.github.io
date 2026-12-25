@@ -2,8 +2,8 @@
 // অ্যাপের সব জায়গার সংস্করণ (সেটিংস, "অ্যাপ সম্পর্কে") এখান থেকেই আসে।
 window.APP_ABOUT = {
   appName: 'গোল্ডেন স্টার প্রাইভেট সেন্টার',
-  ver: 'v7.16.0',
-  date: '২৪ ডিসেম্বর ২০২৬',
+  ver: 'v7.17.0',
+  date: '২৫ ডিসেম্বর ২০২৬',
   creator: {
     lead: 'Apps Developed by',
     name: 'Md. Zulfiker Nayem',

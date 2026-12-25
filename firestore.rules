@@ -117,7 +117,7 @@ service cloud.firestore {
 
     match /exams/{id} {
       allow read: if ok();
-      allow write: if adm() || isR(['teacher', 'senior_teacher']);
+      allow write: if adm();
     }
 
     match /marks/{id} {
@@ -127,7 +127,7 @@ service cloud.firestore {
 
     match /results/{id} {
       allow read: if isR(['admin', 'manager', 'accountant']) || can('results') || mine('me_results');
-      allow write: if adm() || can('results');
+      allow write: if adm() || can('marks');
     }
 
     match /notices/{id} {
