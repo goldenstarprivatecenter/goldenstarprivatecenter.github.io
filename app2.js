@@ -30,7 +30,7 @@ P.dashboard = async () => {
 };
 
 /* ================= expenses ================= */
-const EXP_CATS = ['বাড়িভাড়া', 'প্রিন্টিং ও স্টেশনারি', 'ইউটিলিটি বিল', 'মার্কেটিং', 'মেরামত', 'ঋণ পরিশোধ', 'অন্যান্য'];
+const EXP_CATS = ['বাড়িভাড়া', 'প্রিন্টিং ও স্টেশনারি', 'ইউটিলিটি বিল', 'মার্কেটিং', 'মেরামত', 'ঋণ পরিশোধ', 'মালিকের উত্তোলন', 'অন্যান্য'];
 P.expenses = () => {
   main().innerHTML = `<div class="bar"><input type="month" id="em" value="${monthNow()}"><button class="btn pri" data-act="newExp">+ নতুন খরচ / ভাউচার</button></div><div id="eout">${loading}</div>`;
   const draw = async () => {
@@ -50,7 +50,7 @@ A.delExp = d => { if (remove('expenses', d.id)) setTimeout(() => S.refresh && S.
 A.voucher = d => { const e = S._exp.find(x => x.id === d.id); printHtml(centerHead('খরচের ভাউচার') + `<p>ভাউচার নং: <b>${esc(e.voucherNo || '')}</b> &nbsp; তারিখ: ${fmtDate(e.date)}</p><table style="width:100%;border:1px solid #000"><tr><th>খাত</th><th>প্রাপক</th><th>বিবরণ</th><th>পরিমাণ</th></tr><tr><td>${esc(e.category)}</td><td>${esc(e.payee || '')}</td><td>${esc(e.note || '')}</td><td><b>${money(e.amount)}</b></td></tr></table>${sigBlock('প্রাপকের স্বাক্ষর', 'অনুমোদনকারী')}`) };
 
 /* ================= অন্যান্য আয় ================= */
-const INC_CATS = ['পুরাতন সামগ্রী বিক্রয়', 'বকেয়া আদায় (বাইরের)', 'অনুদান / সহায়তা', 'বই / খাতা / সামগ্রী বিক্রয়', 'ঋণ গ্রহণ (লোন)', 'অন্যান্য'];
+const INC_CATS = ['পুরাতন সামগ্রী বিক্রয়', 'বকেয়া আদায় (বাইরের)', 'অনুদান / সহায়তা', 'বই / খাতা / সামগ্রী বিক্রয়', 'ঋণ গ্রহণ (লোন)', 'মালিকের জমা', 'অন্যান্য'];
 const LOAN_CAT = 'ঋণ গ্রহণ (লোন)';
 P.incomes = () => {
   main().innerHTML = `<div class="bar"><input type="month" id="im" value="${monthNow()}"><button class="btn pri" data-act="newInc">+ নতুন আয় এন্ট্রি</button></div><p class="mut">স্টুডেন্টের ফি ছাড়া অন্য যেকোনো টাকা পেলে এখানে লিখুন। এই আয়গুলো (ঋণ বাদে) প্রতিষ্ঠানের আয় হিসেবে লাভ-ক্ষতিতে ধরা হয়। ঋণ/লোন নেওয়া টাকাও এখানে লিখবেন — শুধু সেটি ক্যাশে জমা হবে, কিন্তু লাভ-ক্ষতিতে ধরা হবে না, কারণ ঋণ আয় নয়, শোধ করতে হবে। ঋণ ফেরত দিলে "আয়-ব্যয়" পাতায় খাত "ঋণ পরিশোধ" দিয়ে খরচ লিখুন।</p><div id="iout">${loading}</div>`;

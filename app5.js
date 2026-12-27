@@ -4,12 +4,12 @@
 (() => {
   const ORD = n => n <= 0 ? '—' : n === 1 ? '১ম' : n === 2 ? '২য়' : n === 3 ? '৩য়' : n === 4 ? '৪র্থ' : n === 5 ? '৫ম' : n === 6 ? '৬ষ্ঠ' : n <= 10 ? bn(n) + 'ম' : bn(n) + 'তম';
   window.ORD = ORD;
-  const canMake = () => has('admin');
+  const canMake = () => has('admin'), canCreate = () => has('admin') || isTeacherRole();
   const passOf = full => Math.ceil(num(full) * 0.33);
-  const TYPES = { weekly: 'সাপ্তাহিক', classtest: 'ক্লাসটেস্ট', halfmodel: 'অর্ধ বার্ষিক মডেলটেস্ট', annualmodel: 'বার্ষিক মডেলটেস্ট' };
+  const TYPES = { weekly: 'সাপ্তাহিক', classtest: 'ক্লাসটেস্ট', modeltest: 'মডেলটেস্ট', halfmodel: 'অর্ধ বার্ষিক মডেলটেস্ট', annualmodel: 'বার্ষিক মডেলটেস্ট' };
   const OLD_TYPES = { monthly: 'মাসিক', model: 'মডেল টেস্ট', annual: 'বার্ষিক' };
   const typeLabel = e => TYPES[e.type] || OLD_TYPES[e.type] || '';
-  const isModel = e => ['halfmodel', 'annualmodel', 'model', 'annual'].includes(e.type);
+  const isModel = e => ['modeltest', 'halfmodel', 'annualmodel', 'model', 'annual'].includes(e.type);
   const isFinal = e => (e.status || 'final') === 'final'; /* আগের পরীক্ষা = ফাইনাল */
   window.isModelExam = isModel; window.isFinalExam = isFinal;
   window.exTitle = e => exTitle(e);
@@ -38,15 +38,15 @@
 
   /* ---------- পরীক্ষা তৈরি/সম্পাদনা (এডমিন/ম্যানেজার) ---------- */
   examForm = function (e = {}) {
-    if (!canMake()) return toast('পরীক্ষা তৈরির অনুমতি নেই', 1);
+    if (!canCreate()) return toast('পরীক্ষা তৈরির অনুমতি নেই', 1);
     const subs = (e.subjects || []).map(s => `${s.name},${s.full}`).join('\n'), t0 = e.type || 'weekly';
     const m = modal(e.id ? 'পরীক্ষা সম্পাদনা' : 'নতুন পরীক্ষা', `<div class="grid">${SEL('ধরন', 'type', Object.entries(TYPES), t0)}${F('তারিখ (ঐচ্ছিক — মডেলটেস্টে খালি রাখুন)', 'date', e.id ? (e.date || '') : (t0 === 'weekly' ? today() : ''), 'date')}<div id="swrap">${F('মডেলটেস্টের ক্রম (যেমন: ১, ২)', 'seq', e.seq || '', 'number', 'min="1"')}</div>${SEL('শ্রেণি *', 'grade', GRADES.map(g => [String(g), ORDN[g] + ' শ্রেণি']), e.grade ? String(e.grade) : '', '— শ্রেণি বাছাই —', 'required')}<div id="bwrap">${SEL('ব্যাচ * (সাপ্তাহিক/ক্লাসটেস্টে)', 'batchId', S.batches.map(b => [b.id, b.name]), e.batchId, '— ব্যাচ বাছাই —')}</div>${F('নিরীক্ষক', 'invigilator', e.invigilator)}</div>
-     <p class="mut" id="thint"></p>${TA('বিষয়, পূর্ণমান (প্রতি লাইনে একটি)', 'subjects', subs || (isModel({ type: t0 }) ? DEF_MODEL : DEF_WEEK), 'rows="8" required')}<p class="mut">পাস নম্বর = পূর্ণমানের ৩৩%। শিক্ষার্থীর তালিকা মাস্টার তালিকা থেকে নিজে থেকে আসবে।</p>${TA('সিলেবাস', 'syllabus', e.syllabus)}`,
+     <p class="mut" id="thint"></p>${TA('বিষয়, পূর্ণমান (প্রতি লাইনে একটি)', 'subjects', subs || (isModel({ type: t0 }) ? DEF_MODEL : DEF_WEEK), 'rows="8" required')}<p class="mut">পাস নম্বর = পূর্ণমানের ৩৩%। শিক্ষার্থীর তালিকা মাস্টার তালিকা থেকে নিজে থেকে আসবে।</p>`,
       async d => {
         const model = isModel({ type: d.type }), subjects = d.subjects.split('\n').map(l => l.split(/[,،]/).map(x => x.trim())).filter(a => a[0]).map(a => ({ name: a[0], full: num(a[1]) || 100, pass: passOf(num(a[1]) || 100) }));
         if (!subjects.length) throw new Error('বিষয় দিন'); if (!d.grade) throw new Error('শ্রেণি বাছাই করুন');
         if (!model) { if (!d.batchId) throw new Error('ব্যাচ বাছাই করুন'); if (subjects.length !== 1) throw new Error('সাপ্তাহিক/ক্লাসটেস্টে একটি বিষয় দিন') }
-        const batchId = model ? '' : d.batchId, data = { name: d.grade + ' ' + (TYPES[d.type] || ''), autoName: true, grade: d.grade, type: d.type, date: d.date || '', seq: model ? (num(d.seq) || '') : '', batchId, invigilator: d.invigilator, subjects, syllabus: d.syllabus };
+        const batchId = model ? '' : d.batchId, data = { name: d.grade + ' ' + (TYPES[d.type] || ''), autoName: true, grade: d.grade, type: d.type, date: d.date || '', seq: model ? (num(d.seq) || '') : '', batchId, invigilator: d.invigilator, subjects };
         if (!e.id) data.status = model ? 'checking' : 'final'; else if (!model && !e.status) data.status = 'final';
         save('exams', e.id, data); setTimeout(() => S.refresh && S.refresh(), 600)
       }, { wide: true });
@@ -59,10 +59,10 @@
   P.exams = async () => {
     const draw = async () => {
       S._ex = (await getAll('exams')).sort((a, b) => (b.date || '').localeCompare(a.date || '')); const t = isTeacherRole();
-      main().innerHTML = (canMake() ? '<div class="bar"><button class="btn pri" data-act="newExam">+ নতুন পরীক্ষা</button></div>' : '') + `<div class="bar"><select id="xty"><option value="">সব ধরন</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><select id="xgr"><option value="">সব শ্রেণি</option>${GRADES.map(g => `<option value="${g}">${ORDN[g]} শ্রেণি</option>`).join('')}</select><input id="xq" placeholder="খুঁজুন…"></div><div id="exl"></div>`;
+      main().innerHTML = (canCreate() ? '<div class="bar"><button class="btn pri" data-act="newExam">+ নতুন পরীক্ষা</button></div>' : '') + `<div class="bar"><select id="xty"><option value="">সব ধরন</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><select id="xgr"><option value="">সব শ্রেণি</option>${GRADES.map(g => `<option value="${g}">${ORDN[g]} শ্রেণি</option>`).join('')}</select><input id="xq" placeholder="খুঁজুন…"></div><div id="exl"></div>`;
       const fill = () => { const ty = $('#xty').value, gr = $('#xgr').value, q = $('#xq').value.trim(); const ex = S._ex.filter(e => (!ty || e.type === ty) && (!gr || String(e.grade) === gr) && (!q || (exTitle(e) + (e.date || '')).includes(q)));
         $('#exl').innerHTML = TBAR('ext', 'পরীক্ষা তালিকা') + TB('ext', ['পরীক্ষা', 'ধরন', 'তারিখ', 'শ্রেণি', 'ব্যাচ', 'বিষয়', 'অবস্থা', '~'], ex.map(e => [esc(exTitle(e)), typeLabel(e) || '', fmtDate(e.date), ORDN[e.grade] ? ORDN[e.grade] + ' শ্রেণি' : '', e.batchId ? esc(batchName(e.batchId)) : 'সব ব্যাচ', esc((e.subjects || []).map(s => s.name + '(' + bn(s.full) + ')').join(', ')), statPill(e),
-          `~${permOK('marks') ? `<button class="btn sm" data-act="toMarks" data-id="${e.id}">নম্বর</button> ` : ''}${permOK('results') ? `<button class="btn sm" data-act="toResult" data-id="${e.id}">রেজাল্ট</button> ` : ''}${t ? '' : `<button class="btn sm" data-act="admit" data-id="${e.id}">🪪 অ্যাডমিট কার্ড</button> <button class="btn sm" data-act="examAtt" data-id="${e.id}">📋 হাজিরা শিট</button> `}${canMake() ? `<button class="btn sm" data-act="editExam" data-id="${e.id}">এডিট</button>` : ''}${has('admin') ? ` <button class="btn sm red" data-act="delExam" data-id="${e.id}">✕</button>` : ''}`])) };
+          `~${permOK('marks') ? `<button class="btn sm" data-act="toMarks" data-id="${e.id}">নম্বর</button> ` : ''}${permOK('results') ? `<button class="btn sm" data-act="toResult" data-id="${e.id}">রেজাল্ট</button> ` : ''}${t ? '' : `<button class="btn sm" data-act="admit" data-id="${e.id}">🪪 অ্যাডমিট কার্ড</button> <button class="btn sm" data-act="examAtt" data-id="${e.id}">📋 হাজিরা শিট</button> `}${canCreate() ? `<button class="btn sm" data-act="editExam" data-id="${e.id}">এডিট</button>` : ''}${has('admin') ? ` <button class="btn sm red" data-act="delExam" data-id="${e.id}">✕</button>` : ''}`])) };
       ['#xty', '#xgr'].forEach(i => $(i).onchange = fill); $('#xq').oninput = fill; fill();
     };
     S.refresh = draw; await draw();
@@ -182,7 +182,7 @@
   };
   A.admit = withBatch(A.admit); A.examAtt = withBatch(A.examAtt);
 
-  const need = ['app.js', 'app2.js', 'app3.js', 'app4.js', 'app6.js', 'ids.js', 'cert.js', 'app5.js'], miss = need.filter(f => !(window.__parts || []).includes(f));
+  const need = ['app.js', 'app2.js', 'app3.js', 'app4.js', 'app6.js', 'ids.js', 'cert.js', 'fin2.js', 'datefmt.js', 'app5.js'], miss = need.filter(f => !(window.__parts || []).includes(f));
   if (miss.length) { document.body.insertAdjacentHTML('afterbegin', `<div style="position:fixed;z-index:99999;top:0;left:0;right:0;background:#b00020;color:#fff;padding:12px;font-size:15px">⚠ পুরনো ফাইল লোড হচ্ছে: ${miss.join(', ')} — GitHub-এ এই ফাইল(গুলো) নতুনটা দিয়ে বদলান, ২ মিনিট পর পেজ রিফ্রেশ করুন।</div>`) }
   boot();
   if ($('#lform') && configured) $('#lform').onsubmit = async e => {

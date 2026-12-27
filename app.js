@@ -174,7 +174,7 @@ const MENU = [
   ['payroll', '💵', 'বেতন / পে-রোল', ['admin', 'accountant']],
   ['staffatt', '🕘', 'স্টাফ হাজিরা', ['admin']],
   ['holidays', '🏖', 'কোচিং ছুটি', ['admin']],
-  ['exams', '📝', 'পরীক্ষা', ['admin', 'operator']],
+  ['exams', '📝', 'পরীক্ষা', ['admin', 'operator', 'teacher']],
   ['marks', '✍️', 'নম্বর এন্ট্রি', ['admin', 'teacher']],
   ['results', '🏆', 'রেজাল্ট', ['admin', 'operator', 'teacher']],
   ['notices', '📢', 'নোটিশ বোর্ড', ['admin', 'accountant', 'operator', 'teacher', 'student']],
@@ -184,7 +184,8 @@ const MENU = [
 ];
 const main = () => $('#main');
 function buildMenu() {
-  $('#side').innerHTML = `<div class="brand">🎓 ${esc(S.settings.name || 'গোল্ডেন স্টার প্রাইভেট সেন্টার')}</div>` + MENU.filter(m => m[3].includes(S.role)).map(m => `<a data-go="${m[0]}" class="${S.page === m[0] ? 'on' : ''}">${m[1]} ${m[2]}</a>`).join('');
+  try { if (S.settings.logo) localStorage.setItem('gsLogo', S.settings.logo) } catch (_) {}
+  $('#side').innerHTML = `<div class="brand">${S.settings.logo ? `<img src="${S.settings.logo}" style="height:38px;width:38px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#fff;border-radius:50%">` : '🎓 '}${esc(S.settings.name || 'গোল্ডেন স্টার প্রাইভেট সেন্টার')}</div>` + MENU.filter(m => m[3].includes(S.role)).map(m => `<a data-go="${m[0]}" class="${S.page === m[0] ? 'on' : ''}">${m[1]} ${m[2]}</a>`).join('');
 }
 async function go(page, arg) {
   if (!MENU.find(m => m[0] === page && m[3].includes(S.role)) && page !== 'student') return;

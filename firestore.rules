@@ -6,6 +6,8 @@ service cloud.firestore {
     function ok() { return request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && prof().active != false; }
     function isR(list) { return ok() && prof().role in list; }
     function adm() { return isR(['admin', 'manager']); }
+    // ক্লোজ করা মাসের এন্ট্রি বদলানো যাবে না
+    function dOpen(m) { return !('date' in m) || !exists(/databases/$(database)/documents/monthClose/$(m.date.split('-')[0] + '-' + m.date.split('-')[1])); }
     function isT() { return isR(['teacher', 'senior_teacher']); }
 
     // শিক্ষক/শিক্ষার্থীর অনুমতি স্থির (সফটওয়্যারে বদলানো যায় না)
@@ -73,16 +75,29 @@ service cloud.firestore {
 
     match /ledger/{id} {
       allow read: if isR(['admin', 'manager', 'accountant']) || mine('me_fees');
-      allow create: if isR(['admin', 'manager', 'accountant']);
-      allow update, delete: if adm();
+      allow create: if isR(['admin', 'manager', 'accountant']) && dOpen(request.resource.data);
+      allow update: if adm() && dOpen(resource.data) && dOpen(request.resource.data);
+      allow delete: if adm() && dOpen(resource.data);
     }
 
     match /expenses/{id} {
-      allow read, write: if isR(['admin', 'manager', 'accountant']);
+      allow read: if isR(['admin', 'manager', 'accountant']);
+      allow create: if isR(['admin', 'manager', 'accountant']) && dOpen(request.resource.data);
+      allow update: if isR(['admin', 'manager', 'accountant']) && dOpen(resource.data) && dOpen(request.resource.data);
+      allow delete: if isR(['admin', 'manager', 'accountant']) && dOpen(resource.data);
     }
 
     match /incomes/{id} {
-      allow read, write: if isR(['admin', 'manager', 'accountant']);
+      allow read: if isR(['admin', 'manager', 'accountant']);
+      allow create: if isR(['admin', 'manager', 'accountant']) && dOpen(request.resource.data);
+      allow update: if isR(['admin', 'manager', 'accountant']) && dOpen(resource.data) && dOpen(request.resource.data);
+      allow delete: if isR(['admin', 'manager', 'accountant']) && dOpen(resource.data);
+    }
+
+    match /monthClose/{id} {
+      allow read: if isR(['admin', 'manager', 'accountant']);
+      allow create, update: if adm();
+      allow delete: if isR(['admin']);
     }
 
     match /holidays/{id} {
@@ -95,7 +110,10 @@ service cloud.firestore {
     }
 
     match /salaryPayments/{id} {
-      allow read, write: if isR(['admin', 'manager', 'accountant']);
+      allow read: if isR(['admin', 'manager', 'accountant']);
+      allow create: if isR(['admin', 'manager', 'accountant']) && dOpen(request.resource.data);
+      allow update: if isR(['admin', 'manager', 'accountant']) && dOpen(resource.data) && dOpen(request.resource.data);
+      allow delete: if isR(['admin', 'manager', 'accountant']) && dOpen(resource.data);
     }
 
     match /workRecords/{id} {
@@ -117,7 +135,7 @@ service cloud.firestore {
 
     match /exams/{id} {
       allow read: if ok();
-      allow write: if adm();
+      allow write: if adm() || isT();
     }
 
     match /marks/{id} {

@@ -251,7 +251,7 @@
     student: [['me_attendance', 'নিজের উপস্থিতি দেখা'], ['me_results', 'নিজের ফলাফল দেখা'], ['me_fees', 'নিজের ফি ও বকেয়া দেখা'], ['me_notices', 'নোটিশ দেখা'], ['me_routine', 'নিজের ব্যাচের রুটিন দেখা']]
   };
   const br = r => r === 'senior_teacher' ? 'teacher' : r;
-  const DEF_ON = { teacher: ['students', 'batches', 'marks', 'results'], student: ['me_attendance', 'me_results', 'me_fees', 'me_notices', 'me_routine'] };
+  const DEF_ON = { teacher: ['students', 'batches', 'exams', 'marks', 'results'], student: ['me_attendance', 'me_results', 'me_fees', 'me_notices', 'me_routine'] };
   const permList = role => DEF_ON[role] || [];
   window.permOK = k => S.role === 'operator' ? ['attendance'].includes(k) : ['teacher', 'senior_teacher', 'student'].includes(S.role) ? permList(br(S.role)).includes(k) : true;
   const PAGE_PERM = { dashboard: 'dashboard', students: 'students', student: 'students', batches: 'batches', attendance: 'attendance', exams: 'exams', marks: 'marks', results: 'results' };
