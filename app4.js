@@ -93,7 +93,16 @@
   window.__usersBase = async () => {
     const u = await getAll('users'); S._us = u;
     main().innerHTML = `<div class="bar"><button class="btn pri" data-act="newUser">+ এডমিন / ম্যানেজার ইউজার</button><button class="btn" data-act="newAttDev">📱 হাজিরা মোবাইল ইউজার</button></div><p class="mut">শিক্ষার্থী ও শিক্ষক/স্টাফ যোগ করলে তার লগইন নিজে থেকেই তৈরি হয়। শিক্ষার্থীর আইডি = লগইন আইডি। শিক্ষক/স্টাফের মোবাইল নম্বর = লগইন আইডি।</p>` +
-      TBAR('ut', 'ইউজার তালিকা') + TB('ut', ['নাম', 'লগইন আইডি', 'রোল', 'সংযুক্ত', 'অবস্থা', '~'], u.map(x => [esc(x.name), esc(loginOf(x)), ROLES[x.role] || x.role, x.studentId ? 'শিক্ষার্থী' : x.staffId ? 'স্টাফ/শিক্ষক' : '-', (x.active === false ? '<span class="pill r">বন্ধ</span>' : '<span class="pill g">সক্রিয়</span>') + (x.mustChange ? ' <span class="pill o">পাসওয়ার্ড বদলায়নি</span>' : ''), `~<button class="btn sm" data-act="editUser" data-id="${x.id}">এডিট</button> <button class="btn sm" data-act="resetPw" data-id="${x.id}">🔑 রিসেট</button>${x.id === S.user.uid ? '' : ` <button class="btn sm red" data-act="delUser" data-id="${x.id}">✕ মুছুন</button>`}`]));
+      `<div class="bar"><input id="usq" placeholder="🔍 নাম / আইডি / মোবাইল দিয়ে খুঁজুন" style="min-width:240px"><select id="usr"><option value="">সব রোল</option><option value="g1">এডমিন</option><option value="g2">ম্যানেজার</option><option value="g3">স্টাফ/শিক্ষক</option><option value="g4">হাজিরা মোবাইল</option><option value="g5">শিক্ষার্থী</option></select><span class="mut" id="usc"></span></div><div id="utb"></div>`;
+    const grp = x => x.role === 'admin' ? 1 : (x.role === 'manager' || x.role === 'accountant') ? 2 : x.role === 'student' || x.studentId ? 5 : x.role === 'operator' && !x.staffId ? 4 : 3;
+    const nat = (p, q) => String(p).localeCompare(String(q), 'en', { numeric: true, sensitivity: 'base' });
+    const us = u.slice().sort((p, q) => grp(p) - grp(q) || nat(loginOf(p), loginOf(q)) || nat(p.name || '', q.name || ''));
+    const rowOf = x => [esc(x.name), esc(loginOf(x)), ROLES[x.role] || x.role, x.studentId ? 'শিক্ষার্থী' : x.staffId ? 'স্টাফ/শিক্ষক' : '-', (x.active === false ? '<span class="pill r">বন্ধ</span>' : '<span class="pill g">সক্রিয়</span>') + (x.mustChange ? ' <span class="pill o">পাসওয়ার্ড বদলায়নি</span>' : ''), `~<button class="btn sm" data-act="editUser" data-id="${x.id}">এডিট</button> <button class="btn sm" data-act="resetPw" data-id="${x.id}">🔑 রিসেট</button>${x.id === S.user.uid ? '' : ` <button class="btn sm red" data-act="delUser" data-id="${x.id}">✕ মুছুন</button>`}`];
+    const draw = () => { const q = ($('#usq').value || '').trim().toLowerCase(), g = $('#usr').value;
+      const l = us.filter(x => (!g || 'g' + grp(x) === g) && (!q || [x.name, loginOf(x), x.email].join(' ').toLowerCase().includes(q)));
+      $('#usc').textContent = bn(l.length) + ' / ' + bn(us.length) + ' জন';
+      $('#utb').innerHTML = TBAR('ut', 'ইউজার তালিকা') + TB('ut', ['ক্রম', 'নাম', 'লগইন আইডি', 'রোল', 'সংযুক্ত', 'অবস্থা', '~'], l.map((x, n) => [bn(n + 1), ...rowOf(x)])) };
+    $('#usq').oninput = draw; $('#usr').onchange = draw; draw();
   };
   const roleOpts = () => [['admin', 'এডমিন'], ['manager', 'ম্যানেজার']];
   A.newUser = () => modal('নতুন ইউজার', `${F('নাম *', 'name', '', 'text', 'required')}${F('লগইন আইডি * (ইংরেজি/সংখ্যা)', 'login', '', 'text', 'required')}${SEL('রোল', 'role', roleOpts(), 'manager')}`, async d => {
@@ -195,7 +204,7 @@
     const mgr = has('admin');
     main().innerHTML = `<div class="tabs"><button class="tab on" data-tab="p">পাঞ্চ</button><button class="tab" data-tab="d">দিনের তালিকা</button><button class="tab" data-tab="r">মাসিক রিপোর্ট</button></div><div id="tabc"></div>`;
     const punch = () => {
-      const act = S.staff.filter(s => s.status !== 'inactive').sort((a, b) => a.name.localeCompare(b.name, 'bn'));
+      const act = S.staff.filter(s => s.status !== 'inactive');
       $('#tabc').innerHTML = (isHol(today()) ? `<div class="panel" style="max-width:560px;margin:0 auto 10px;border-color:#e0b252">🏖 আজ কোচিং ছুটি${holReason(today()) ? ' — ' + esc(holReason(today())) : ''}</div>` : '') + `<div class="panel" style="max-width:560px;margin:0 auto;text-align:center"><h3 style="text-align:left">🕘 হাজিরা</h3><div id="clk" style="font-size:clamp(30px,10vw,50px);font-weight:300;margin:6px 0;white-space:nowrap"></div><div class="mut" id="clkd"></div>
         <select id="pst" style="width:100%;margin:12px 0;font-size:17px;padding:10px"><option value="">— নিজের নাম বাছাই করুন —</option>${act.map(s => `<option value="${s.id}">${esc(s.name)}${s.post ? ' (' + esc(s.post) + ')' : ''}</option>`).join('')}</select>
         <button class="btn pri" id="pgo" style="width:100%;font-size:18px;padding:12px">Punch In / Out</button><div id="pmsg" style="margin-top:12px"></div></div><div class="panel" id="ptd"></div>`;
