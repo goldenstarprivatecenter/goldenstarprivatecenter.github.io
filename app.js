@@ -309,11 +309,11 @@ P.students = () => {
    <div id="scount" class="mut" style="margin-bottom:6px"></div><div id="stbl"></div>`;
   const draw = () => {
     const q = $('#sq').value.trim().toLowerCase(), b = $('#sb').value, st = $('#ss').value;
-    const list = S.students.filter(s => (!b || s.batchId === b) && (!st || (s.status || 'active') === st) && (!q || [s.name, s.stdId, lim ? '' : s.guardianPhone, lim ? '' : s.phone].join(' ').toLowerCase().includes(q))).sort((x, y) => (x.batchId || '').localeCompare(y.batchId || '') || byRoll(x, y));
+    const list = S.students.filter(s => (!b || s.batchId === b) && (!st || (s.status || 'active') === st) && (!q || [s.name, s.stdId, lim ? '' : s.guardianPhone, lim ? '' : s.phone].join(' ').toLowerCase().includes(q))).sort((x, y) => (S.batches.findIndex(b => b.id === x.batchId) + 1 || 9999) - (S.batches.findIndex(b => b.id === y.batchId) + 1 || 9999) || byRoll(x, y));
     S._shown = list; $('#scount').textContent = 'মোট: ' + bn(list.length) + ' জন';
-    $('#stbl').innerHTML = lim ? TB('stt', ['আইডি', 'নাম', 'শ্রেণি', 'ব্যাচ', 'রোল'], list.map(s => [s.stdId, esc(s.name), ORDN[s.grade] ? ORDN[s.grade] + ' শ্রেণি' : esc(s.grade || ''), esc(batchName(s.batchId)), bn(s.roll || '')]))
-      : TBAR('stt', 'শিক্ষার্থী তালিকা') + TB('stt', ['~ছবি', 'আইডি', 'নাম', 'শ্রেণি', 'ব্যাচ', 'রোল', 'অভিভাবকের মোবাইল', 'অবস্থা', '~'],
-        list.map(s => ['~' + photoImg(s), s.stdId, esc(s.name), ORDN[s.grade] ? ORDN[s.grade] + ' শ্রেণি' : esc(s.grade || ''), esc(batchName(s.batchId)), bn(s.roll || ''), s.guardianPhone || '', (s.status || 'active') === 'active' ? '<span class="pill g">সক্রিয়</span>' : '<span class="pill">নিষ্ক্রিয়</span>',
+    $('#stbl').innerHTML = lim ? TB('stt', ['ক্রম', 'আইডি', 'নাম', 'শ্রেণি', 'ব্যাচ', 'রোল'], list.map((s, n) => [bn(n + 1), s.stdId, esc(s.name), ORDN[s.grade] ? ORDN[s.grade] + ' শ্রেণি' : esc(s.grade || ''), esc(batchName(s.batchId)), bn(s.roll || '')]))
+      : TBAR('stt', 'শিক্ষার্থী তালিকা') + TB('stt', ['ক্রম', '~ছবি', 'আইডি', 'নাম', 'শ্রেণি', 'ব্যাচ', 'রোল', 'অভিভাবকের মোবাইল', 'অবস্থা', '~'],
+        list.map((s, n) => [bn(n + 1), '~' + photoImg(s), s.stdId, esc(s.name), ORDN[s.grade] ? ORDN[s.grade] + ' শ্রেণি' : esc(s.grade || ''), esc(batchName(s.batchId)), bn(s.roll || ''), s.guardianPhone || '', (s.status || 'active') === 'active' ? '<span class="pill g">সক্রিয়</span>' : '<span class="pill">নিষ্ক্রিয়</span>',
           `~<button class="btn sm" data-act="viewStudent" data-id="${s.id}">প্রোফাইল</button> ${has('admin', 'operator') ? `<button class="btn sm" data-act="editStudent" data-id="${s.id}">এডিট</button>` : ''} <button class="btn sm" data-act="idCard" data-id="${s.id}">🪪</button>${has('admin') ? ` <button class="btn sm red" data-act="delStudent" data-id="${s.id}">✕</button>` : ''}`]));
   };
   ['sq', 'sb', 'ss'].forEach(i => $('#' + i).oninput = draw); draw(); S.refresh = draw;

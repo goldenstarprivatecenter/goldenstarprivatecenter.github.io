@@ -358,7 +358,7 @@ function startApp(prof) {
     col(isTeacherRole() ? 'sp' : 'students').onSnapshot(s => { S.students = s.docs.map(d => ({ id: d.id, ...d.data() })); onCore() }, err);
     col('batches').onSnapshot(s => { S.batches = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.name || '').localeCompare(b.name || '')); onCore() }, err);
     col('holidays').onSnapshot(s => { S.holidays = s.docs.map(d => ({ id: d.id, ...d.data() })); onCore() }, err);
-    if (has('admin', 'accountant', 'operator')) col('staff').onSnapshot(s => { S.staff = s.docs.map(d => ({ id: d.id, ...d.data() })); onCore() }, err);
+    if (has('admin', 'accountant', 'operator')) col('staff').onSnapshot(s => { S.staff = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => { const x = a.tId || '', y = b.tId || ''; return x && y ? x.localeCompare(y, 'en', { numeric: true }) : x ? -1 : y ? 1 : String(a.name || '').localeCompare(String(b.name || '')) }); onCore() }, err);
   }
   const home = () => S.role === 'student' ? 'me' : 'dashboard';
   col('settings').doc('perms').onSnapshot(s => {

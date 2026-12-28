@@ -153,7 +153,7 @@
   ['৬. ভর্তির তারিখ ফাঁকা রাখলে আজকের তারিখ বসবে। অবস্থা: সক্রিয় / নিষ্ক্রিয়।'],
   ['৭. আগের এক্সপোর্ট করা ফাইলে আইডি থাকলে সেই শিক্ষার্থীর তথ্য আপডেট হবে, নতুন হবে না। শুধু যে ঘরে কিছু লেখা আছে সেটিই বদলাবে।'],
   ['৮. ছবি এক্সেলে দেওয়া যায় না; ছবি শিক্ষার্থীর এডিট ফর্ম থেকে দিন।']];
-  A.xlsStuExp = () => { const l = S.students.slice().sort((a, b) => (a.batchId || '').localeCompare(b.batchId || '') || byRoll(a, b)); saveBlob(makeXlsx([{ name: 'শিক্ষার্থী', rows: [SH, ...l.map(stuRow)], widths: SW }, { name: 'নির্দেশনা', rows: stuHelp, widths: [110] }]), `শিক্ষার্থী_তালিকা_${today()}.xlsx`); toast('Excel ফাইল নামানো হয়েছে') };
+  A.xlsStuExp = () => { const l = S.students.slice().sort((a, b) => (S.batches.findIndex(x => x.id === a.batchId) + 1 || 9999) - (S.batches.findIndex(x => x.id === b.batchId) + 1 || 9999) || byRoll(a, b)); saveBlob(makeXlsx([{ name: 'শিক্ষার্থী', rows: [SH, ...l.map(stuRow)], widths: SW }, { name: 'নির্দেশনা', rows: stuHelp, widths: [110] }]), `শিক্ষার্থী_তালিকা_${today()}.xlsx`); toast('Excel ফাইল নামানো হয়েছে') };
   A.xlsStuDemo = () => { const b = (S.batches[0] || {}).name || 'সকাল ব্যাচ'; saveBlob(makeXlsx([{ name: 'শিক্ষার্থী', rows: [SH, ['', 'রহিম উদ্দিন', '৫ম শ্রেণি', b, '', 'করিম উদ্দিন', '01711000000', '', 'রাজশাহী মডেল স্কুল', today(), 500, 'রাজশাহী', 'সক্রিয়'], ['', 'ফাতেমা খাতুন', '৮ম শ্রেণি', b, '', 'আব্দুল জব্বার', '01811000000', '', '', '', 600, '', 'সক্রিয়']], widths: SW }, { name: 'নির্দেশনা', rows: stuHelp, widths: [110] }]), 'শিক্ষার্থী_ইমপোর্ট_নমুনা.xlsx') };
 
   /* ================= স্টাফ: এক্সপোর্ট / টেমপ্লেট ================= */
