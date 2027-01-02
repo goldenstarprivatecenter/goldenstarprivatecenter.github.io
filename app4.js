@@ -199,23 +199,24 @@
     if (d.cover === '1') html += `<div class="cv">${c.logo ? `<img src="${c.logo}">` : ''}<h1>STUDENT ATTENDANCE SHEET</h1><h1>${EN_MON[M - 1].toUpperCase()} - ${Y}</h1></div>`;
     const days = Array.from({ length: n }, (_, i) => i + 1); const has1 = s => days.some(x => att[s.id + '|' + m + '-' + p2(x)]);
     bs.forEach(({ b, l }) => { const title = (ORDN[b.grade] ? ORDN[b.grade] + ' শ্রেণি' : 'শ্রেণি') + ' – ' + esc(b.name) + (/ব্যাচ/.test(b.name) ? '' : ' ব্যাচ'); const pc = Math.ceil(l.length / per);
-      for (let p = 0; p < pc; p++) { const part = l.slice(p * per, p * per + per);
+      for (let p = 0; p < pc; p++) { const part = l.slice(p * per, p * per + per); while (part.length < per) part.push(null);
         const cw = n === 31 ? 2.05 : 2.05;
         html += `<div class="ss" style="--rh:${(150 / per).toFixed(2)}mm"><h2>${title}</h2><table><colgroup><col style="width:9mm"><col style="width:24mm"><col style="width:48mm"><col style="width:28mm">${days.map(() => `<col style="width:${(281 - 121) / n}mm">`).join('')}<col style="width:12mm"></colgroup>
-          <thead><tr><th>Sl No.</th><th>ID</th><th>Student Name</th><th>Mobile Number</th>${days.map(x => `<th>${p2(x)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${part.map((s, i) => `<tr><td><b>${p2(p * per + i + 1)}</b></td><td>${esc(s.stdId || '')}</td><td class="l">${esc(s.name)}</td><td>${esc(s.guardianPhone || s.phone || '')}</td>${days.map(x => { const v = att[s.id + '|' + m + '-' + p2(x)]; return `<td>${v === 'P' ? 'P' : v === 'A' ? '<b>A</b>' : v === 'L' ? 'L' : ''}</td>` }).join('')}<td><b>${has1(s) ? days.filter(x => att[s.id + '|' + m + '-' + p2(x)] === 'P').length : ''}</b></td></tr>`).join('')}</tbody></table>
+          <thead><tr><th>Sl No.</th><th>ID</th><th>Student Name</th><th>Mobile Number</th>${days.map(x => `<th>${p2(x)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${part.map((s, i) => !s ? `<tr><td>&nbsp;</td><td></td><td></td><td></td>${days.map(() => '<td></td>').join('')}<td></td></tr>` : `<tr><td><b>${p2(p * per + i + 1)}</b></td><td>${esc(s.stdId || '')}</td><td class="l">${esc(s.name)}</td><td>${esc(s.guardianPhone || s.phone || '')}</td>${days.map(x => { const v = att[s.id + '|' + m + '-' + p2(x)]; return `<td>${v === 'P' ? 'P' : v === 'A' ? '<b>A</b>' : v === 'L' ? 'L' : ''}</td>` }).join('')}<td><b>${has1(s) ? days.filter(x => att[s.id + '|' + m + '-' + p2(x)] === 'P').length : ''}</b></td></tr>`).join('')}</tbody></table>
           <div class="fo"><span>${esc(c.name || '')}</span><span>${p + 1} / ${pc}</span><span>Daily Student Attendance</span></div></div>`; } });
     setTimeout(() => printHtml(stuSheetCss + html, 'হাজিরা শিট ' + EN_MON[M - 1] + ' ' + Y), 80);
   }, { saveText: '🖨 প্রিন্ট' });
 
   /* ---- স্টাফ হাজিরা: পাঞ্চ ---- */
   const nowHMS = () => { const d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(x => String(x).padStart(2, '0')).join(':') };
-  async function doPunch(staffId, date, time) {
+  const noteHtml = n => n ? esc(n).replace(/\n/g, '<br>') : '<span class="mut">—</span>';
+  async function doPunch(staffId, date, time, note) {
     const id = `${date}_${staffId}`; let ex = {}; try { const s = await col('staffAtt').doc(id).get(); if (s.exists) ex = s.data() } catch (e) { }
     const times = (ex.status === 'P' || !ex.status || ex.times) && ex.status !== 'A' && ex.status !== 'L' ? timesOf(ex) : [];
     const tm = x => { const p = x.split(':').map(Number); return p[0] * 3600 + p[1] * 60 + (p[2] || 0) };
     if (times.length && Math.abs(tm(time) - tm(times[times.length - 1])) < 60) return { dup: true, times };
-    times.push(time); times.sort();
-    save('staffAtt', id, { date, staffId, status: 'P', times, inTime: times[0].slice(0, 5), outTime: times.length > 1 ? times[times.length - 1].slice(0, 5) : '' });
+    times.push(time); times.sort(); const nt = note ? (ex.note ? ex.note + '\n' : '') + time.slice(0, 5) + ' — ' + note : (ex.note || '');
+    save('staffAtt', id, { date, staffId, status: 'P', times, note: nt, inTime: times[0].slice(0, 5), outTime: times.length > 1 ? times[times.length - 1].slice(0, 5) : '' });
     return times;
   }
   const dayTimesHtml = (ts) => ts.length ? ts.map(t12s).join(', ') : '<span class="mut">—</span>';
@@ -226,15 +227,15 @@
       const act = S.staff.filter(s => s.status !== 'inactive');
       $('#tabc').innerHTML = (isHol(today()) ? `<div class="panel" style="max-width:560px;margin:0 auto 10px;border-color:#e0b252">🏖 আজ কোচিং ছুটি${holReason(today()) ? ' — ' + esc(holReason(today())) : ''}</div>` : '') + `<div class="panel" style="max-width:560px;margin:0 auto;text-align:center"><h3 style="text-align:left">🕘 হাজিরা</h3><div id="clk" style="font-size:clamp(30px,10vw,50px);font-weight:300;margin:6px 0;white-space:nowrap"></div><div class="mut" id="clkd"></div>
         <select id="pst" style="width:100%;margin:12px 0;font-size:17px;padding:10px"><option value="">— নিজের নাম বাছাই করুন —</option>${act.map(s => `<option value="${s.id}">${esc(s.name)}${s.post ? ' (' + esc(s.post) + ')' : ''}</option>`).join('')}</select>
-        <button class="btn pri" id="pgo" style="width:100%;font-size:18px;padding:12px">Punch In / Out</button><div id="pmsg" style="margin-top:12px"></div></div><div class="panel" id="ptd"></div>`;
+        <input id="pnote" placeholder="📝 নোট (ঐচ্ছিক) — যেমন: ২য় শিফট / ৩য় শিফট, ঢোকার বা বের হওয়ার সময়" style="width:100%;margin:0 0 12px;font-size:15px;padding:10px"><button class="btn pri" id="pgo" style="width:100%;font-size:18px;padding:12px">Punch In / Out</button><div id="pmsg" style="margin-top:12px"></div></div><div class="panel" id="ptd"></div>`;
       const tick = () => { const c = $('#clk'); if (!c) return clearInterval(S._clk); const d = new Date(); c.textContent = t12s(nowHMS()); $('#clkd').textContent = fmtDate(today()) + ' · ' + dayOfDate(today()) };
       clearInterval(S._clk); tick(); S._clk = setInterval(tick, 1000);
-      const today_ = async () => { const r = await getAll('staffAtt', ['date', '==', today()]); const by = Object.fromEntries(r.map(x => [x.staffId, x])); $('#ptd').innerHTML = '<h3>আজকের পাঞ্চ</h3>' + TB('ptd1', ['নাম', 'পাঞ্চ সময়', 'সংখ্যা'], act.filter(s => by[s.id] && timesOf(by[s.id]).length).map(s => { const ts = timesOf(by[s.id]); return [esc(s.name), dayTimesHtml(ts), bn(ts.length)] })) };
+      const today_ = async () => { const r = await getAll('staffAtt', ['date', '==', today()]); const by = Object.fromEntries(r.map(x => [x.staffId, x])); $('#ptd').innerHTML = '<h3>আজকের পাঞ্চ</h3>' + TB('ptd1', ['নাম', 'পাঞ্চ সময়', 'সংখ্যা', 'নোট'], act.filter(s => by[s.id] && timesOf(by[s.id]).length).map(s => { const ts = timesOf(by[s.id]); return [esc(s.name), dayTimesHtml(ts), bn(ts.length), '~' + noteHtml(by[s.id].note)] })) };
       $('#pgo').onclick = async () => {
         const sid = $('#pst').value; if (!sid) return toast('আগে নিজের নাম বাছাই করুন', 1);
-        const time = nowHMS(), r0 = await doPunch(sid, today(), time), s = stu_(sid); if (r0.dup) { $('#pmsg').innerHTML = '<div style="background:#fff3cd;border-radius:10px;padding:10px">⚠ এইমাত্র পাঞ্চ হয়েছে (১ মিনিটের মধ্যে দ্বিতীয়বার নেওয়া হয়নি)</div>'; return } const ts = r0;
+        const time = nowHMS(), r0 = await doPunch(sid, today(), time, ($('#pnote').value || '').trim()), s = stu_(sid); if (r0.dup) { $('#pmsg').innerHTML = '<div style="background:#fff3cd;border-radius:10px;padding:10px">⚠ এইমাত্র পাঞ্চ হয়েছে (১ মিনিটের মধ্যে দ্বিতীয়বার নেওয়া হয়নি)</div>'; return } const ts = r0;
         $('#pmsg').innerHTML = `<div style="background:#e6f5ec;border-radius:10px;padding:10px"><b>✔ ${esc(s ? s.name : '')}</b><br>পাঞ্চ হয়েছে: <b>${t12s(time)}</b><div class="mut" style="margin-top:4px">আজ মোট ${bn(ts.length)} বার · ${ts.map(t12s).join(', ')}</div></div>`;
-        $('#pst').value = ''; toast('পাঞ্চ হয়েছে'); today_();
+        $('#pst').value = ''; $('#pnote').value = ''; toast('পাঞ্চ হয়েছে'); today_();
       };
       today_();
     };
@@ -244,7 +245,7 @@
       $('#sgo').onclick = async () => {
         const d = $('#sd').value, r = await getAll('staffAtt', ['date', '==', d]), by = Object.fromEntries(r.map(x => [x.staffId, x]));
         const act = S.staff.filter(s => s.status !== 'inactive');
-        $('#sl').innerHTML = TBAR('sdl', 'স্টাফ হাজিরা - ' + fmtDate(d)) + TB('sdl', ['নাম', 'অবস্থা', 'পাঞ্চ সময়', 'সংখ্যা', mgr ? '~' : ''].filter(Boolean), act.map(s => { const x = by[s.id], ts = x ? timesOf(x) : [], st = !x ? (isFri(d) ? 'শুক্রবার (ছুটি)' : 'অনুপস্থিত') : x.status === 'L' ? 'ছুটি' : x.status === 'A' ? 'অনুপস্থিত' : 'উপস্থিত'; return [esc(s.name), st, dayTimesHtml(ts), bn(ts.length), ...(mgr ? [`~<button class="btn sm" data-act="punchEdit" data-sid="${s.id}" data-date="${d}">✎ সংশোধন</button>`] : [])] }));
+        $('#sl').innerHTML = TBAR('sdl', 'স্টাফ হাজিরা - ' + fmtDate(d)) + TB('sdl', ['নাম', 'অবস্থা', 'পাঞ্চ সময়', 'সংখ্যা', 'নোট', mgr ? '~' : ''].filter(Boolean), act.map(s => { const x = by[s.id], ts = x ? timesOf(x) : [], st = !x ? (isFri(d) ? 'শুক্রবার (ছুটি)' : 'অনুপস্থিত') : x.status === 'L' ? 'ছুটি' : x.status === 'A' ? 'অনুপস্থিত' : 'উপস্থিত'; return [esc(s.name), st, dayTimesHtml(ts), bn(ts.length), '~' + noteHtml(x && x.note), ...(mgr ? [`~<button class="btn sm" data-act="punchEdit" data-sid="${s.id}" data-date="${d}">✎ সংশোধন</button>`] : [])] }));
         S.refresh = () => $('#sgo').click();
       }; $('#sgo').click();
     };
@@ -253,18 +254,18 @@
       $('#srg').onclick = async () => {
         const m = $('#sm').value, sid = $('#ss').value, s = stu_(sid); if (!s) return; const r = (await getRange('staffAtt', m + '-01', m + '-31')).filter(x => x.staffId === sid), by = Object.fromEntries(r.map(x => [x.date, x]));
         const n = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(); let pres = 0, punches = 0, fri = 0;
-        const rows = Array.from({ length: n }, (_, i) => { const d = m + '-' + String(i + 1).padStart(2, '0'), x = by[d], ts = x ? timesOf(x) : []; if (isFri(d)) fri++; if (x && x.status === 'P' && ts.length) pres++; punches += ts.length; return [fmtDate(d), dayOfDate(d), x && x.status === 'L' ? 'ছুটি' : dayTimesHtml(ts), ts.length ? bn(ts.length) : ''] });
+        const rows = Array.from({ length: n }, (_, i) => { const d = m + '-' + String(i + 1).padStart(2, '0'), x = by[d], ts = x ? timesOf(x) : []; if (isFri(d)) fri++; if (x && x.status === 'P' && ts.length) pres++; punches += ts.length; return [fmtDate(d), dayOfDate(d), x && x.status === 'L' ? 'ছুটি' : dayTimesHtml(ts), ts.length ? bn(ts.length) : '', '~' + (x && x.note ? noteHtml(x.note) : '')] });
         const ab = absentDays(s, m, r);
-        $('#so').innerHTML = `<div class="cards"><div class="card"><div class="n">${bn(pres)}</div><div class="l">উপস্থিত দিন</div></div><div class="card ${ab ? 'red' : ''}"><div class="n">${bn(ab)}</div><div class="l">ছুটি ছাড়া অনুপস্থিত</div></div><div class="card"><div class="n">${bn(punches)}</div><div class="l">মোট পাঞ্চ</div></div><div class="card"><div class="n">${bn(fri)}</div><div class="l">শুক্রবার (ছুটি)</div></div></div>` + TBAR('srp', s.name + ' - পাঞ্চ রিপোর্ট ' + monthName(m)) + TB('srp', ['তারিখ', 'বার', 'পাঞ্চ সময়', 'সংখ্যা'], rows);
+        $('#so').innerHTML = `<div class="cards"><div class="card"><div class="n">${bn(pres)}</div><div class="l">উপস্থিত দিন</div></div><div class="card ${ab ? 'red' : ''}"><div class="n">${bn(ab)}</div><div class="l">ছুটি ছাড়া অনুপস্থিত</div></div><div class="card"><div class="n">${bn(punches)}</div><div class="l">মোট পাঞ্চ</div></div><div class="card"><div class="n">${bn(fri)}</div><div class="l">শুক্রবার (ছুটি)</div></div></div>` + TBAR('srp', s.name + ' - পাঞ্চ রিপোর্ট ' + monthName(m)) + TB('srp', ['তারিখ', 'বার', 'পাঞ্চ সময়', 'সংখ্যা', 'নোট'], rows);
       };
     };
     tabs(t => t === 'p' ? punch() : t === 'd' ? day() : rep()); punch();
   };
   A.punchEdit = (d) => { const sid = d.sid, date = d.date, s = S.staff.find(x => x.id === sid);
     col('staffAtt').doc(`${date}_${sid}`).get().then(sn => { const x = sn.exists ? sn.data() : {}; const ts = timesOf(x);
-      modal('পাঞ্চ সংশোধন - ' + (s ? s.name : '') + ' · ' + fmtDate(date), `${SEL('অবস্থা', 'status', [['P', 'উপস্থিত (পাঞ্চ আছে)'], ['A', 'অনুপস্থিত'], ['L', 'ছুটি']], x.status || 'P')}<label class="f"><span>পাঞ্চের সময় (প্রতি লাইনে একটি, ২৪ ঘণ্টা HH:MM বা HH:MM:SS)</span><textarea name="times" rows="6">${ts.join('\n')}</textarea></label>`, async f => {
+      modal('পাঞ্চ সংশোধন - ' + (s ? s.name : '') + ' · ' + fmtDate(date), `${SEL('অবস্থা', 'status', [['P', 'উপস্থিত (পাঞ্চ আছে)'], ['A', 'অনুপস্থিত'], ['L', 'ছুটি']], x.status || 'P')}<label class="f"><span>পাঞ্চের সময় (প্রতি লাইনে একটি, ২৪ ঘণ্টা HH:MM বা HH:MM:SS)</span><textarea name="times" rows="6">${ts.join('\n')}</textarea></label><label class="f"><span>নোট (শিফট/সময় ইত্যাদি, ঐচ্ছিক)</span><textarea name="note" rows="3">${esc(x.note || '')}</textarea></label>`, async f => {
         const times = f.times.split('\n').map(z => z.trim()).filter(z => /^\d{1,2}:\d{2}(:\d{2})?$/.test(z)).map(z => { const p = z.split(':'); return String(+p[0]).padStart(2, '0') + ':' + p[1] + ':' + (p[2] || '00') }).sort();
-        save('staffAtt', `${date}_${sid}`, { date, staffId: sid, status: f.status, times: f.status === 'P' ? times : [], inTime: f.status === 'P' && times[0] ? times[0].slice(0, 5) : '', outTime: f.status === 'P' && times.length > 1 ? times[times.length - 1].slice(0, 5) : '' }); setTimeout(() => S.refresh && S.refresh(), 300);
+        save('staffAtt', `${date}_${sid}`, { date, staffId: sid, status: f.status, times: f.status === 'P' ? times : [], inTime: f.status === 'P' && times[0] ? times[0].slice(0, 5) : '', outTime: f.status === 'P' && times.length > 1 ? times[times.length - 1].slice(0, 5) : '', note: (f.note || '').trim() }); setTimeout(() => S.refresh && S.refresh(), 300);
       }) }) };
   /* বিনা-ছুটিতে অনুপস্থিত দিন: মাসের (নিয়োগের পর, গতকাল পর্যন্ত) শুক্র বাদে যে দিন পাঞ্চ/ছুটি নেই */
   window.absentDays = (s, m, recs) => { const n = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(), by = Object.fromEntries((recs || []).filter(x => x.staffId === s.id).map(x => [x.date, x])); let c = 0;

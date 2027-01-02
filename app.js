@@ -185,7 +185,7 @@ const MENU = [
 const main = () => $('#main');
 function buildMenu() {
   try { if (S.settings.logo) localStorage.setItem('gsLogo', S.settings.logo) } catch (_) {}
-  $('#side').innerHTML = `<div class="brand">${S.settings.logo ? `<img src="${S.settings.logo}" style="height:38px;width:38px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#fff;border-radius:50%">` : '🎓 '}${esc(S.settings.name || 'গোল্ডেন স্টার প্রাইভেট সেন্টার')}</div>` + MENU.filter(m => m[3].includes(S.role)).map(m => `<a data-go="${m[0]}" class="${S.page === m[0] ? 'on' : ''}">${m[1]} ${m[2]}</a>`).join('');
+  $('#side').innerHTML = `<div class="brand">${S.settings.logo ? `<img src="${S.settings.logo}" style="height:38px;width:38px;object-fit:contain;vertical-align:middle;margin-right:8px;background:#fff;border-radius:50%">` : '🎓 '}${esc(S.settings.name || 'গোল্ডেন স্টার প্রাইভেট সেন্টার')}</div>` + MENU.filter(m => m[3].includes(S.role)).sort((x, y) => S.role === 'operator' ? (y[0] === 'staffatt') - (x[0] === 'staffatt') : 0).map(m => `<a data-go="${m[0]}" class="${S.page === m[0] ? 'on' : ''}">${m[1]} ${m[2]}</a>`).join('');
 }
 async function go(page, arg) {
   if (!MENU.find(m => m[0] === page && m[3].includes(S.role)) && page !== 'student') return;

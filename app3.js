@@ -242,7 +242,7 @@
     } catch (e) { console.warn('autoFillLogins', e) }
   }
   const _dash = P.dashboard;
-  P.dashboard = async () => { if (S.role === 'operator') return go('attendance'); await _dash(); autoFillLogins(); };
+  P.dashboard = async () => { if (S.role === 'operator') return go('staffatt'); await _dash(); autoFillLogins(); };
 
 
   /* ================= রোল অনুমতি (শিক্ষক / শিক্ষার্থী) ================= */
