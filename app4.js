@@ -188,6 +188,25 @@
     setTimeout(() => printHtml(sheetCss + pages.join('')), 80);
   }, { saveText: '🖨 প্রিন্ট' });
 
+
+  /* ===== শিক্ষার্থীদের খালি মাসিক হাজিরা শিট (ল্যান্ডস্কেপ, ব্যাচ ধরে) ===== */
+  const stuSheetCss = '<style>@page{size:A4 landscape;margin:8mm}.ss{page-break-after:always;font-family:"Noto Sans Bengali",Arial,sans-serif;height:193mm;position:relative}.ss:last-child{page-break-after:auto}.ss h2{text-align:center;margin:0 0 3mm;font-size:20px}.ss table{width:100%;border-collapse:collapse;table-layout:fixed}.ss th,.ss td{border:1px solid #000;padding:0 2px;text-align:center;font-size:10px;overflow:hidden;white-space:nowrap}.ss th{height:7mm;font-size:10px}.ss td{height:var(--rh,8mm)}.ss td.l{text-align:left;padding-left:3px}.ss td.fr{background:#eee}.ss .fo{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;font-size:10px;padding:0 6mm}.cv{page-break-after:always;height:193mm;text-align:center;font-family:"Noto Sans Bengali",Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center}.cv img{height:55mm;margin-bottom:14mm}.cv h1{font-size:46px;margin:0;letter-spacing:2px;line-height:1.3}</style>';
+  A.stuSheet = () => modal('শিক্ষার্থী হাজিরা শিট প্রিন্ট (খালি)', `<div class="grid"><label class="f"><span>মাস</span><input type="month" name="m" value="${monthNow()}"></label>${SEL('ব্যাচ', 'b', S.batches.filter(b => b.status !== 'inactive').map(b => [b.id, ORDN[b.grade] ? ORDN[b.grade] + ' শ্রেণি - ' + b.name : b.name]), '', 'সব ব্যাচ (ব্যাচ ধরে আলাদা)')}${SEL('প্রথমে কভার পাতা', 'cover', [['1', 'হ্যাঁ'], ['0', 'না']], '1')}</div><p class="mut">ক্রম → আইডি → নাম → মোবাইল → তারিখ (১…শেষ) → মোট। ওই মাসে হাজিরার তথ্য থাকলে P (উপস্থিত) / A (অনুপস্থিত) / L (ছুটি) বসে যাবে ও মোট (উপস্থিত) হিসাব হবে; তথ্য না থাকলে ঘর খালি থাকবে।</p>`, async d => {
+    const m = d.m || monthNow(), [Y, M] = m.split('-').map(Number), n = new Date(Y, M, 0).getDate(), c = S.settings || {};
+    const bs = S.batches.filter(b => b.status !== 'inactive' && (!d.b || b.id === d.b)).map(b => ({ b, l: activeStudents().filter(s => s.batchId === b.id).sort(byRoll) })).filter(x => x.l.length);
+    if (!bs.length) throw new Error('কোনো শিক্ষার্থী নেই');
+    const per = 20, p2 = x => String(x).padStart(2, '0'); let html = ''; const att = {}; (await getRange('attendance', m + '-01', m + '-31')).forEach(r => { att[r.studentId + '|' + r.date] = r.status });
+    if (d.cover === '1') html += `<div class="cv">${c.logo ? `<img src="${c.logo}">` : ''}<h1>STUDENT ATTENDANCE SHEET</h1><h1>${EN_MON[M - 1].toUpperCase()} - ${Y}</h1></div>`;
+    const days = Array.from({ length: n }, (_, i) => i + 1); const has1 = s => days.some(x => att[s.id + '|' + m + '-' + p2(x)]);
+    bs.forEach(({ b, l }) => { const title = (ORDN[b.grade] ? ORDN[b.grade] + ' শ্রেণি' : 'শ্রেণি') + ' – ' + esc(b.name) + (/ব্যাচ/.test(b.name) ? '' : ' ব্যাচ'); const pc = Math.ceil(l.length / per);
+      for (let p = 0; p < pc; p++) { const part = l.slice(p * per, p * per + per);
+        const cw = n === 31 ? 2.05 : 2.05;
+        html += `<div class="ss" style="--rh:${(150 / per).toFixed(2)}mm"><h2>${title}</h2><table><colgroup><col style="width:9mm"><col style="width:24mm"><col style="width:48mm"><col style="width:28mm">${days.map(() => `<col style="width:${(281 - 121) / n}mm">`).join('')}<col style="width:12mm"></colgroup>
+          <thead><tr><th>Sl No.</th><th>ID</th><th>Student Name</th><th>Mobile Number</th>${days.map(x => `<th>${p2(x)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${part.map((s, i) => `<tr><td><b>${p2(p * per + i + 1)}</b></td><td>${esc(s.stdId || '')}</td><td class="l">${esc(s.name)}</td><td>${esc(s.guardianPhone || s.phone || '')}</td>${days.map(x => { const v = att[s.id + '|' + m + '-' + p2(x)]; return `<td>${v === 'P' ? 'P' : v === 'A' ? '<b>A</b>' : v === 'L' ? 'L' : ''}</td>` }).join('')}<td><b>${has1(s) ? days.filter(x => att[s.id + '|' + m + '-' + p2(x)] === 'P').length : ''}</b></td></tr>`).join('')}</tbody></table>
+          <div class="fo"><span>${esc(c.name || '')}</span><span>${p + 1} / ${pc}</span><span>Daily Student Attendance</span></div></div>`; } });
+    setTimeout(() => printHtml(stuSheetCss + html, 'হাজিরা শিট ' + EN_MON[M - 1] + ' ' + Y), 80);
+  }, { saveText: '🖨 প্রিন্ট' });
+
   /* ---- স্টাফ হাজিরা: পাঞ্চ ---- */
   const nowHMS = () => { const d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(x => String(x).padStart(2, '0')).join(':') };
   async function doPunch(staffId, date, time) {

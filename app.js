@@ -404,7 +404,7 @@ P.attendance = () => {
   tabs(t => t === 'e' ? attEntry() : attReport()); attEntry();
 };
 function attEntry() {
-  $('#tabc').innerHTML = `<div class="bar"><select id="ab">${opt(S.batches.filter(b => b.status !== 'inactive').map(b => [b.id, b.name]), '', '— ব্যাচ বাছাই —')}</select><input type="date" id="ad" value="${today()}"><button class="btn pri" id="aload">লোড</button></div><div id="alist"></div>`;
+  $('#tabc').innerHTML = `<div class="bar"><select id="ab">${opt(S.batches.filter(b => b.status !== 'inactive').map(b => [b.id, b.name]), '', '— ব্যাচ বাছাই —')}</select><input type="date" id="ad" value="${today()}"><button class="btn pri" id="aload">লোড</button><button class="btn" data-act="stuSheet">🖨 খালি হাজিরা শিট প্রিন্ট</button></div><div id="alist"></div>`;
   $('#aload').onclick = async () => {
     const d = $('#ad').value; if (!d) return toast('তারিখ দিন', 1); const bsel = $('#ab').value; if (!bsel) return toast('ব্যাচ বাছাই করুন', 1);
     const ex = (await getAll('attendance', ['date', '==', d])).filter(x => x.batchId === bsel); const prev = Object.fromEntries(ex.map(x => [x.studentId, x.status]));
